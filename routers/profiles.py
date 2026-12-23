@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from database import get_session
-from models import Profile, Service, ProfileSchema, ProfileCreate, ServiceSchema
+from database import get_session, Profile, Service
+from models import ProfileSchema, ProfileCreate, ServiceSchema
 from config import get_settings
 from parsers.dikidi import DikidiParser
 from exporters.yml import generate_yml
