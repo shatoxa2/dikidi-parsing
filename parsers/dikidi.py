@@ -351,19 +351,52 @@ class DikidiParser:
                     time.sleep(min(2 ** (attempt - 1), 8))
         raise RuntimeError(f"Request failed after {self.retries} attempts: {url}: {last}")
 
-    def parse(self, url: str) -> ParsedProfile:
+    def fetch_service_description(self, service_url: str, company_id: str = "", service_id: str = "") -> str:
+        """Fetch a service detail page and extract its description.
+
+        Returns description text or empty string if not found / on error.
+        """
+        # Extract service_id from URL if not provided
+        if not service_id and service_url:
+            import re as _re
+            m = _re.search(r"/service/(\d+)", service_url)
+            if m:
+                service_id = m.group(1)
+        # Build correct URL for service card: https://dikidi.ru/{id}?p=2.pi-ssm-si&s={service_id}
+        if company_id and service_id:
+            service_url = f"https://dikidi.ru/{company_id}?p=2.pi-ssm-si&s={service_id}"
+        try:
+            resp = self._request_with_retries(service_url)
+            options = load_options(resp.text)
+            view_html = options.get("step_data", {}).get("view", "")
+            if view_html:
+                view_soup = BeautifulSoup(view_html, "html.parser")
+                desc_node = (
+                    view_soup.select_one(".description-full-content")
+                    or view_soup.select_one(".description-short")
+                )
+                if desc_node:
+                    return desc_node.get_text("\n", strip=True)
+        except Exception as exc:
+            logger.warning("Could not fetch description for %s: %s", service_url, exc)
+        return ""
+
+    def parse(self, url: str, fetch_descriptions: bool = False) -> ParsedProfile:
         """Parse a public DIKIDI profile page and return structured data.
 
         Flow:
         1. Fetch main page → company info + prices/durations for visible services
         2. Fetch /services page → full service list with images
         3. Merge by service name → complete service list with prices + images
+        4. (Optional) Fetch each service card → description
         """
         logger.info("Starting parse: %s", url)
 
         company_id = extract_company_id(url)
         if not company_id:
             raise ValueError(f"Could not extract company ID from URL: {url}")
+
+        self.company_id = company_id
 
         # === Step 1: Fetch main page ===
         landing = self._request_with_retries(url)
@@ -504,6 +537,19 @@ class DikidiParser:
             )
 
         categories = list(categories_map.values())
+
+        # Optional: fetch descriptions from individual service cards
+        if fetch_descriptions:
+            logger.info("Fetching descriptions for %s services...", len(parsed_services))
+            for svc in parsed_services:
+                if svc.service_id:
+                    desc = self.fetch_service_description(
+                        svc.service_url,
+                        company_id=self.company_id,
+                    )
+                    if desc:
+                        svc.description = desc
+                        svc.extraction_notes += " description_from_card"
 
         with_price = sum(1 for r in parsed_services if r.price != "")
         with_description = sum(1 for r in parsed_services if r.description)
