@@ -1,11 +1,12 @@
 from fastapi import APIRouter, HTTPException, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from database import get_session, Profile, Service
 from models import ProfileSchema, ProfileCreate, ServiceSchema
 from config import get_settings
 from parsers.dikidi import DikidiParser
 from exporters.yml import generate_yml
+from datetime import datetime
 import logging
 
 logger = logging.getLogger("dikidi.api")
@@ -33,7 +34,18 @@ async def create_profile(dikidi_id: int, dikidi_url: str = None, db: AsyncSessio
     await db.commit()
     await db.refresh(new_profile)
 
-    return new_profile
+    return {
+        "id": new_profile.id,
+        "dikidi_id": new_profile.dikidi_id,
+        "dikidi_url": new_profile.dikidi_url,
+        "company_name": new_profile.company_name,
+        "address": new_profile.address,
+        "phone": new_profile.phone,
+        "description": new_profile.description,
+        "last_parsed_at": new_profile.last_parsed_at,
+        "created_at": new_profile.created_at,
+        "services": [],
+    }
 
 
 @router.get("/profiles/{profile_id}", response_model=ProfileSchema)
@@ -86,18 +98,17 @@ async def parse_profile(
 
     parser = DikidiParser()
     try:
-        parsed = parser.parse(profile.dikidi_url)
+        parsed = parser.parse(profile.dikidi_url, fetch_descriptions=True)
     except Exception as exc:
         logger.exception("Parsing failed for profile %s", profile_id)
         raise HTTPException(status_code=500, detail=f"Parsing failed: {str(exc)}")
 
     # Update profile info
     profile.company_name = parsed.company_name
-    profile.last_parsed_at = parsed.scraped_at
+    profile.last_parsed_at = datetime.fromisoformat(parsed.scraped_at)
 
     # Remove old services
-    await db.execute(select(Service).where(Service.profile_id == profile_id))
-    # Note: SQLAlchemy cascade delete-orphan should handle this, but we'll be explicit
+    await db.execute(delete(Service).where(Service.profile_id == profile_id))
 
     # Add new services
     for svc in parsed.services:
@@ -116,7 +127,7 @@ async def parse_profile(
             price=float(price_val),
             duration_minutes=duration_val,
             categories=[svc.category] if svc.category else [],
-            image_url=None,
+            image_url=svc.image_url,
         )
         db.add(new_service)
 
@@ -146,18 +157,32 @@ async def get_yml(profile_id: int, db: AsyncSession = Depends(get_session)):
     if not services:
         raise HTTPException(status_code=400, detail="No services found. Run parsing first.")
 
+    # Build categories from services
+    seen_cats = set()
+    categories = []
+    category_to_id = {}
+    for s in services:
+        cat = (s.categories[0] if s.categories else "")
+        if cat and cat not in seen_cats:
+            seen_cats.add(cat)
+            cat_id = str(len(categories) + 1)
+            categories.append({"category": cat, "category_id": cat_id})
+            category_to_id[cat] = cat_id
+
     # Build ParsedProfile-like object for YML generator
     from parsers.dikidi import ParsedProfile, ParsedService
 
     parsed_services = []
     for s in services:
+        cat_name = (s.categories[0] if s.categories else "")
         parsed_services.append(
             ParsedService(
                 service_id=str(s.id),
                 service_name=s.name,
-                category=(s.categories[0] if s.categories else ""),
+                category=cat_name,
+                category_id=category_to_id.get(cat_name, ""),
                 subcategory="",
-                category_path=(s.categories[0] if s.categories else ""),
+                category_path=cat_name,
                 price=s.price,
                 price_min="",
                 price_max="",
@@ -167,11 +192,12 @@ async def get_yml(profile_id: int, db: AsyncSession = Depends(get_session)):
                 duration_text=f"{s.duration_minutes} мин" if s.duration_minutes else "",
                 description=s.description or "",
                 service_url="",
+                image_url=s.image_url or "",
                 staff_or_specialist="",
                 variants="",
                 booking_available="yes",
                 source_url=profile.dikidi_url,
-                scraped_at=profile.last_parsed_at or "",
+                scraped_at=profile.last_parsed_at.isoformat() if profile.last_parsed_at else "",
                 extraction_status="ok",
                 extraction_notes="",
             )
@@ -184,7 +210,7 @@ async def get_yml(profile_id: int, db: AsyncSession = Depends(get_session)):
         address=profile.address,
         phone=profile.phone,
         description=profile.description,
-        categories=[],
+        categories=categories,
         services=parsed_services,
         scraped_at=profile.last_parsed_at or "",
         total_services=len(parsed_services),

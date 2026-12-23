@@ -303,6 +303,7 @@ class ParsedService:
     scraped_at: str
     extraction_status: str
     extraction_notes: str
+    category_id: str = ""
 
 
 @dataclass

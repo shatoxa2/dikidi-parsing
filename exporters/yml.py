@@ -57,9 +57,9 @@ def generate_yml(profile: ParsedProfile, currency: str = "RUR") -> str:
         offer_name.text = service.service_name or "Услуга без названия"
 
         # Category
-        if service.category:
+        if service.category_id:
             offer_cat = SubElement(offer, "categoryId")
-            offer_cat.text = str(service.category)
+            offer_cat.text = str(service.category_id)
 
         # Price
         price_el = SubElement(offer, "price")
@@ -71,7 +71,7 @@ def generate_yml(profile: ParsedProfile, currency: str = "RUR") -> str:
 
         # Description
         description = SubElement(offer, "description")
-        description.text = service.description or service.price_text or ""
+        description.text = service.description or ""
 
         # Duration as param
         if service.duration_minutes and service.duration_minutes != "":
