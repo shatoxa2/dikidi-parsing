@@ -1,12 +1,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from database import engine, Base, init_db
+from database import init_db
+
+app = FastAPI(title="Dikidi Parser API")
+
 
 @app.on_event("startup")
 async def startup_event():
     await init_db()
 
-app = FastAPI(title="Dikidi Parser API")
 
 app.add_middleware(
     CORSMiddleware,
@@ -17,4 +19,5 @@ app.add_middleware(
 )
 
 from routers import profiles
+
 app.include_router(profiles.router, prefix="/api/v1", tags=["profiles"])
