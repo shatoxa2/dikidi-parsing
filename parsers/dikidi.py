@@ -2,6 +2,10 @@
 
 Adapted from dikidi_pokrasote/dikidi_parser.py.
 Works with public pages only — no authentication, cookies, or undocumented write API.
+
+Supports two page types:
+1. Salon pages with embedded catalog JSON (step_data.list)
+2. Master personal pages with services embedded in view HTML (.service elements)
 """
 
 from __future__ import annotations
@@ -13,7 +17,6 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -48,17 +51,13 @@ def parse_detail(view_html: str) -> dict[str, Any]:
     }
 
 
-def load_catalog(html: str) -> list[dict[str, Any]]:
-    """Extract embedded catalog JSON from DIKIDI public page HTML."""
+def load_options(html: str) -> dict[str, Any]:
+    """Extract embedded options JSON from DIKIDI public page HTML."""
     soup = BeautifulSoup(html, "html.parser")
     root = soup.select_one(".newrecord2[data-options]")
     if not root:
         raise ValueError("Public catalog data-options container was not found")
-    options = json.loads(root["data-options"])
-    category_list = options.get("step_data", {}).get("list")
-    if not isinstance(category_list, list):
-        raise ValueError("Public catalog's step_data.list was not found")
-    return category_list
+    return json.loads(root["data-options"])
 
 
 def number_or_blank(value: Any) -> int | float | str:
@@ -87,10 +86,119 @@ def format_duration(minutes: Any) -> str:
     return " ".join(parts)
 
 
+def parse_duration_text(text: str) -> int | str:
+    """Parse duration from text like '50 м', '2 ч', '1 ч 30 м'."""
+    if not text:
+        return ""
+    text = text.strip()
+    total_minutes = 0
+    match_h = re.search(r"(\d+)\s*ч", text)
+    match_m = re.search(r"(\d+)\s*м", text)
+    if match_h:
+        total_minutes += int(match_h.group(1)) * 60
+    if match_m:
+        total_minutes += int(match_m.group(1))
+    return total_minutes if total_minutes > 0 else text
+
+
 def extract_company_id(url: str) -> str | None:
     """Extract numeric company ID from a DIKIDI URL like https://dikidi.ru/172199?..."""
     match = re.search(r"dikidi\.ru/(\d+)", url)
     return match.group(1) if match else None
+
+
+def parse_service_from_element(el: Any, source_url: str) -> dict[str, Any]:
+    """Parse a single service from a .service HTML element.
+
+    Text format: "Name Category Price RUB Duration Записаться"
+    Example: "Бондирование ногтей Маникюр 1 600 RUB 50 м Записаться"
+    """
+    data_id = el.get("data-id") or el.get("data-service-id") or ""
+    full_text = clean_text(el)
+
+    # Service URL — the element itself might be an <a> or contain one
+    link = el.select_one("a[href]")
+    service_url = ""
+    if link and link.get("href"):
+        href = link["href"]
+        if href.startswith("/"):
+            service_url = "https://dikidi.ru" + href
+        else:
+            service_url = href
+    # If element itself is an <a> with href
+    if not service_url and el.name == "a" and el.get("href"):
+        href = el.get("href")
+        service_url = "https://dikidi.ru" + href if href.startswith("/") else href
+
+    # Service name — first link text or first part before category/price
+    name_el = el.select_one("a")
+    if name_el:
+        service_name = clean_text(name_el)
+    else:
+        service_name = ""
+
+    # Extract price (number before RUB)
+    price_match = re.search(r"(\d[\d\s]*)\s*RUB", full_text)
+    price = ""
+    if price_match:
+        price = number_or_blank(price_match.group(1).replace(" ", ""))
+
+    # Check for "от" prefix
+    is_from = bool(re.search(r"\bот\b", full_text, re.IGNORECASE))
+
+    # Extract category — word between name and price
+    category = ""
+    # Pattern: Name CATEGORY Price RUB
+    cat_match = re.search(
+        r"(?:Маникюр|Педикюр|Окрашивание|Стрижка|Укладка|Ламинирование|Наращивание|Эпиляция|Массаж|Косметология|Брови|Ресницы|Смак|Уход|Сpas|SPAS|Другое)",
+        full_text,
+    )
+    if cat_match:
+        category = cat_match.group(0)
+
+    # If we have a name but no category extracted from text, try to find it
+    if not category and service_name:
+        # Remove service name from text to find what's left
+        remaining = full_text.replace(service_name, "", 1).strip()
+        # First word of remaining could be category
+        first_word = remaining.split()[0] if remaining.split() else ""
+        if first_word and first_word not in ("RUB", "от", "Записаться"):
+            category = first_word
+
+    # Extract duration (number before м or ч)
+    duration_minutes = parse_duration_text(full_text)
+    duration_text = ""
+    dur_match = re.search(r"(\d+\s*[чм](?:\s*\d+\s*м)?)", full_text)
+    if dur_match:
+        duration_text = dur_match.group(1)
+
+    price_text = ("от " if is_from and price != "" else "") + (
+        f"{price} RUB" if price != "" else ""
+    )
+
+    return {
+        "service_id": str(data_id),
+        "service_name": service_name,
+        "category": category,
+        "subcategory": "",
+        "category_path": category,
+        "price": price,
+        "price_min": price if is_from else "",
+        "price_max": "",
+        "price_text": price_text,
+        "currency": "RUB" if price != "" else "",
+        "duration_minutes": duration_minutes,
+        "duration_text": duration_text,
+        "description": "",
+        "service_url": service_url,
+        "staff_or_specialist": "",
+        "variants": "",
+        "booking_available": "yes",
+        "source_url": source_url,
+        "scraped_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "extraction_status": "ok",
+        "extraction_notes": "",
+    }
 
 
 @dataclass
@@ -134,7 +242,7 @@ class ParsedProfile:
 
 
 class DikidiParser:
-    """Parser for public DIKIDI service catalog pages."""
+    """Parser for public DIKIDI profile pages."""
 
     SERVICE_INFO_URL = "https://dikidi.ru/ru/mobile/ajax/newrecord/service_info/"
 
@@ -180,156 +288,164 @@ class DikidiParser:
 
         # Fetch landing page
         landing = self._request_with_retries(url)
-        catalog = load_catalog(landing.text)
+        options = load_options(landing.text)
+        step_data = options.get("step_data", {})
 
-        # Extract company name from page title or meta
-        soup = BeautifulSoup(landing.text, "html.parser")
-        title_node = soup.select_one("title")
-        company_name = clean_text(title_node) if title_node else f"Dikidi {company_id}"
+        # Extract company info
+        company = step_data.get("company", {})
+        company_name = clean_text(
+            BeautifulSoup(landing.text, "html.parser").select_one("title")
+        ) or company.get("name") or f"Dikidi {company_id}"
 
-        categories = []
-        raw_services: list[tuple[dict[str, Any], dict[str, Any]]] = []
-
-        for category in catalog:
-            cat_name = str(category.get("name") or category.get("category_value") or "")
-            services = category.get("services") or []
-            categories.append(
-                {
-                    "category_id": category.get("id", ""),
-                    "category": cat_name,
-                    "subcategory": "",
-                    "category_path": cat_name,
-                    "services_found": len(services),
-                    "source_url": url,
-                }
-            )
-            for service in services:
-                raw_services.append((category, service))
-
-        logger.info(
-            "Discovered %s categories and %s service placements", len(categories), len(raw_services)
-        )
-
-    def parse(self, url: str) -> ParsedProfile:
-        """Parse a public DIKIDI profile page and return structured data."""
-        logger.info("Starting parse: %s", url)
-
-        company_id = extract_company_id(url)
-        if not company_id:
-            raise ValueError(f"Could not extract company ID from URL: {url}")
-
-        # Fetch landing page
-        landing = self._request_with_retries(url)
-        catalog = load_catalog(landing.text)
-
-        # Extract company name from page title or meta
-        soup = BeautifulSoup(landing.text, "html.parser")
-        title_node = soup.select_one("title")
-        company_name = clean_text(title_node) if title_node else f"Dikidi {company_id}"
-
-        categories = []
-        raw_services: list[tuple[dict[str, Any], dict[str, Any]]] = []
-
-        for category in catalog:
-            cat_name = str(category.get("name") or category.get("category_value") or "")
-            services = category.get("services") or []
-            categories.append(
-                {
-                    "category_id": category.get("id", ""),
-                    "category": cat_name,
-                    "subcategory": "",
-                    "category_path": cat_name,
-                    "services_found": len(services),
-                    "source_url": url,
-                }
-            )
-            for service in services:
-                raw_services.append((category, service))
-
-        logger.info(
-            "Discovered %s categories and %s service placements", len(categories), len(raw_services)
-        )
+        address = company.get("address")
+        phones = company.get("phones", [])
+        phone = phones[0] if phones else company.get("phone")
+        description = company.get("description") or ""
 
         scraped_at = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+        # Try to get services from step_data.list (salon catalog format)
+        catalog_list = step_data.get("list")
         parsed_services: list[ParsedService] = []
-        errors: list[dict[str, str]] = []
+        categories: list[dict[str, Any]] = []
 
-        for position, (category, service) in enumerate(raw_services, 1):
-            sid = str(service.get("company_service_id") or service.get("id") or "")
-            detail: dict[str, Any] = {}
-            status, notes = "ok", ""
-
-            try:
-                response = self._request_with_retries(
-                    self.SERVICE_INFO_URL,
-                    params={"company_id": company_id, "service_id": sid, "lang": "ru"},
-                )
-                payload = response.json()
-
-                if payload.get("error", {}).get("code") not in (0, None):
-                    raise RuntimeError(str(payload.get("error")))
-
-                detail = parse_detail(payload.get("data", {}).get("view", ""))
-                if not detail.get("description"):
-                    status, notes = "description_empty", "No description in public response."
-
-                time.sleep(max(0, self.delay))
-
-            except Exception as exc:
-                status, notes = "detail_error", str(exc)
-                errors.append(
+        if isinstance(catalog_list, list) and len(catalog_list) > 0:
+            logger.info("Found catalog list with %s categories", len(catalog_list))
+            for category in catalog_list:
+                cat_name = str(category.get("name") or category.get("category_value") or "")
+                services = category.get("services") or []
+                categories.append(
                     {
-                        "stage": "service_detail",
-                        "service_id": sid,
-                        "url": url,
-                        "error_or_warning": notes,
+                        "category_id": category.get("id", ""),
+                        "category": cat_name,
+                        "subcategory": "",
+                        "category_path": cat_name,
+                        "services_found": len(services),
+                        "source_url": url,
                     }
                 )
-                logger.exception("service_id=%s detail extraction failed", sid)
+                for service in services:
+                    sid = str(service.get("company_service_id") or service.get("id") or "")
+                    detail: dict[str, Any] = {}
+                    status, notes = "ok", ""
 
-            price = number_or_blank(service.get("cost", service.get("price")))
-            is_from = bool(service.get("floating"))
-            price_text = ("от " if is_from and price != "" else "") + (
-                f"{price} RUB" if price != "" else ""
-            )
-            duration = number_or_blank(service.get("time"))
-            cat_name = str(category.get("name") or category.get("category_value") or "")
+                    try:
+                        response = self._request_with_retries(
+                            self.SERVICE_INFO_URL,
+                            params={"company_id": company_id, "service_id": sid, "lang": "ru"},
+                        )
+                        payload = response.json()
+                        if payload.get("error", {}).get("code") not in (0, None):
+                            raise RuntimeError(str(payload.get("error")))
+                        detail = parse_detail(payload.get("data", {}).get("view", ""))
+                        if not detail.get("description"):
+                            status, notes = "description_empty", "No description in public response."
+                        time.sleep(max(0, self.delay))
+                    except Exception as exc:
+                        status, notes = "detail_error", str(exc)
+                        logger.exception("service_id=%s detail extraction failed", sid)
 
-            parsed_services.append(
-                ParsedService(
-                    service_id=sid,
-                    service_name=service.get("name", ""),
-                    category=cat_name,
-                    subcategory="",
-                    category_path=cat_name,
-                    price=price,
-                    price_min=price if is_from else "",
-                    price_max="",
-                    price_text=price_text,
-                    currency="RUB" if price != "" else "",
-                    duration_minutes=duration,
-                    duration_text=format_duration(duration),
-                    description=detail.get("description", ""),
-                    service_url="",
-                    staff_or_specialist=detail.get("staff_or_specialist", ""),
-                    variants="",
-                    booking_available="yes"
-                    if detail.get("booking_available")
-                    else ("no" if status == "ok" else ""),
-                    source_url=url,
-                    scraped_at=scraped_at,
-                    extraction_status=status,
-                    extraction_notes=notes,
+                    price = number_or_blank(service.get("cost", service.get("price")))
+                    is_from = bool(service.get("floating"))
+                    price_text = ("от " if is_from and price != "" else "") + (
+                        f"{price} RUB" if price != "" else ""
+                    )
+                    duration = number_or_blank(service.get("time"))
+
+                    parsed_services.append(
+                        ParsedService(
+                            service_id=sid,
+                            service_name=service.get("name", ""),
+                            category=cat_name,
+                            subcategory="",
+                            category_path=cat_name,
+                            price=price,
+                            price_min=price if is_from else "",
+                            price_max="",
+                            price_text=price_text,
+                            currency="RUB" if price != "" else "",
+                            duration_minutes=duration,
+                            duration_text=format_duration(duration),
+                            description=detail.get("description", ""),
+                            service_url="",
+                            staff_or_specialist=detail.get("staff_or_specialist", ""),
+                            variants="",
+                            booking_available="yes"
+                            if detail.get("booking_available")
+                            else ("no" if status == "ok" else ""),
+                            source_url=url,
+                            scraped_at=scraped_at,
+                            extraction_status=status,
+                            extraction_notes=notes,
+                        )
+                    )
+        else:
+            # Master personal page: parse services from view HTML .service elements
+            logger.info("No catalog list found, parsing services from view HTML")
+            view_html = step_data.get("view", "")
+            if view_html:
+                view_soup = BeautifulSoup(view_html, "html.parser")
+                service_els = view_soup.select(".service")
+                logger.info("Found %s service elements in view", len(service_els))
+
+                # Group all services under one category
+                cat_name = "Услуги"
+                categories.append(
+                    {
+                        "category_id": "1",
+                        "category": cat_name,
+                        "subcategory": "",
+                        "category_path": cat_name,
+                        "services_found": len(service_els),
+                        "source_url": url,
+                    }
                 )
-            )
+
+                for el in service_els:
+                    svc_data = parse_service_from_element(el, url)
+                    parsed_services.append(
+                        ParsedService(
+                            service_id=svc_data["service_id"],
+                            service_name=svc_data["service_name"],
+                            category=svc_data["category"],
+                            subcategory=svc_data["subcategory"],
+                            category_path=svc_data["category_path"],
+                            price=svc_data["price"],
+                            price_min=svc_data["price_min"],
+                            price_max=svc_data["price_max"],
+                            price_text=svc_data["price_text"],
+                            currency=svc_data["currency"],
+                            duration_minutes=svc_data["duration_minutes"],
+                            duration_text=svc_data["duration_text"],
+                            description=svc_data["description"],
+                            service_url=svc_data["service_url"],
+                            staff_or_specialist=svc_data["staff_or_specialist"],
+                            variants=svc_data["variants"],
+                            booking_available=svc_data["booking_available"],
+                            source_url=svc_data["source_url"],
+                            scraped_at=svc_data["scraped_at"],
+                            extraction_status=svc_data["extraction_status"],
+                            extraction_notes=svc_data["extraction_notes"],
+                        )
+                    )
 
         with_price = sum(1 for r in parsed_services if r.price != "")
         with_description = sum(1 for r in parsed_services if r.description)
+
+        logger.info(
+            "Parse complete: %s services, %s with price, %s categories",
+            len(parsed_services),
+            with_price,
+            len(categories),
+        )
 
         return ParsedProfile(
             dikidi_id=company_id,
             dikidi_url=url,
             company_name=company_name,
+            address=address,
+            phone=phone,
+            description=description,
             categories=categories,
             services=parsed_services,
             scraped_at=scraped_at,
