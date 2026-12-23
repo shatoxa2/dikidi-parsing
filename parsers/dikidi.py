@@ -132,6 +132,12 @@ def parse_service_from_main_element(el: Any, source_url: str) -> dict[str, Any]:
     if not service_url and el.name == "a" and el.get("href"):
         service_url = urljoin("https://dikidi.ru", el.get("href"))
 
+    # Extract service_id from URL if data-id not available (e.g. /services page)
+    if not data_id and service_url:
+        m = re.search(r"/service/(\d+)", service_url)
+        if m:
+            data_id = m.group(1)
+
     # Service name — first link text
     name_el = el.select_one("a")
     service_name = clean_text(name_el) if name_el else ""
