@@ -1,23 +1,42 @@
-from fastapi import APIRouter, HTTPException, Depends, Response
+from fastapi import APIRouter, HTTPException, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
-from database import get_session, Profile, Service
+from database import Profile, Service
 from models import ProfileSchema, ProfileCreate, ServiceSchema
-from config import get_settings
 from parsers.dikidi import DikidiParser
 from exporters.yml import generate_yml
+from security import get_session, get_current_user
 from datetime import datetime
 import logging
+from typing import Annotated
 
 logger = logging.getLogger("dikidi.api")
 
 router = APIRouter()
 
 
-@router.post("/profiles", response_model=ProfileSchema)
-async def create_profile(dikidi_id: int, dikidi_url: str = None, db: AsyncSession = Depends(get_session)):
-    """Создать профиль клиента на базе ссылки dikidi"""
-    existing = await db.execute(select(Profile).where(Profile.dikidi_id == dikidi_id))
+@router.post(
+    "/profiles",
+    response_model=ProfileSchema,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_profile(
+    dikidi_id: int,
+    dikidi_url: str | None = None,
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
+) -> ProfileSchema:
+    """Создать профиль клиента на базе ссылки dikidi.
+
+    Профиль привязывается к текущему authenticated пользователю
+    (изоляция рабочих пространств).
+    """
+    existing = await db.execute(
+        select(Profile).where(
+            Profile.dikidi_id == dikidi_id,
+            Profile.user_id == current_user.id,
+        )
+    )
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Profile already exists")
 
@@ -27,7 +46,7 @@ async def create_profile(dikidi_id: int, dikidi_url: str = None, db: AsyncSessio
         dikidi_id=dikidi_id,
         dikidi_url=url,
         company_name="Unknown",
-        user_id=1,
+        user_id=current_user.id,
     )
 
     db.add(new_profile)
@@ -48,15 +67,51 @@ async def create_profile(dikidi_id: int, dikidi_url: str = None, db: AsyncSessio
     }
 
 
+@router.get("/profiles", response_model=list[ProfileSchema])
+async def list_profiles(
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
+) -> list[ProfileSchema]:
+    """Список профилей текущего пользователя (изоляция рабочих пространств)."""
+    result = await db.execute(
+        select(Profile).where(Profile.user_id == current_user.id)
+    )
+    profiles = result.scalars().all()
+
+    return [
+        {
+            "id": p.id,
+            "dikidi_id": p.dikidi_id,
+            "dikidi_url": p.dikidi_url,
+            "company_name": p.company_name,
+            "address": p.address,
+            "phone": p.phone,
+            "description": p.description,
+            "last_parsed_at": p.last_parsed_at,
+            "created_at": p.created_at,
+            "services": [],
+        }
+        for p in profiles
+    ]
+
+
 @router.get("/profiles/{profile_id}", response_model=ProfileSchema)
-async def get_profile(profile_id: int, db: AsyncSession = Depends(get_session)):
-    """Получить профиль по ID с услугами"""
-    result = await db.execute(select(Profile).where(Profile.id == profile_id))
+async def get_profile(
+    profile_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
+) -> ProfileSchema:
+    """Получить профиль по ID с услугами (только свои профили)."""
+    result = await db.execute(
+        select(Profile).where(Profile.id == profile_id, Profile.user_id == current_user.id)
+    )
     profile = result.scalar_one_or_none()
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
 
-    result_services = await db.execute(select(Service).where(Service.profile_id == profile_id))
+    result_services = await db.execute(
+        select(Service).where(Service.profile_id == profile_id)
+    )
     services = result_services.scalars().all()
 
     return {
@@ -88,10 +143,16 @@ async def get_profile(profile_id: int, db: AsyncSession = Depends(get_session)):
 @router.post("/profiles/{profile_id}/parse")
 async def parse_profile(
     profile_id: int,
-    db: AsyncSession = Depends(get_session),
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
 ):
-    """Запустить парсинг публичной страницы Dikidi и сохранить результаты в БД"""
-    result = await db.execute(select(Profile).where(Profile.id == profile_id))
+    """Запустить парсинг публичной страницы Dikidi и сохранить результаты в БД.
+
+    Доступно только владельцу профиля.
+    """
+    result = await db.execute(
+        select(Profile).where(Profile.id == profile_id, Profile.user_id == current_user.id)
+    )
     profile = result.scalar_one_or_none()
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
@@ -144,14 +205,22 @@ async def parse_profile(
 
 
 @router.get("/profiles/{profile_id}/yml")
-async def get_yml(profile_id: int, db: AsyncSession = Depends(get_session)):
-    """Скачать YML-файл для Яндекс Карт"""
-    result = await db.execute(select(Profile).where(Profile.id == profile_id))
+async def get_yml(
+    profile_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
+):
+    """Скачать YML-файл для Яндекс Карт (только свои профили)."""
+    result = await db.execute(
+        select(Profile).where(Profile.id == profile_id, Profile.user_id == current_user.id)
+    )
     profile = result.scalar_one_or_none()
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
 
-    result_services = await db.execute(select(Service).where(Service.profile_id == profile_id))
+    result_services = await db.execute(
+        select(Service).where(Service.profile_id == profile_id)
+    )
     services = result_services.scalars().all()
 
     if not services:

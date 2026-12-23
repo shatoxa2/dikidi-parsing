@@ -18,6 +18,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from routers import profiles
+from routers import profiles, auth  # noqa: E402
 
+app.include_router(auth.router, prefix="/api/v1", tags=["auth"])
 app.include_router(profiles.router, prefix="/api/v1", tags=["profiles"])

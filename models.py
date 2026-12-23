@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, EmailStr
 from typing import Optional, List
 from datetime import datetime
 
@@ -36,3 +36,29 @@ class ProfileSchema(BaseModel):
 class ProfileCreate(BaseModel):
     dikidi_id: int
     dikidi_url: Optional[str] = None
+
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    password: str = Field(..., min_length=6)
+    personal_data_consent: bool = Field(..., description="Согласие на обработку персональных данных")
+
+
+class UserSchema(BaseModel):
+    id: Optional[int] = None
+    email: str
+    personal_data_consent: bool = True
+    is_active: bool = True
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class TokenData(BaseModel):
+    user_id: Optional[int] = None
