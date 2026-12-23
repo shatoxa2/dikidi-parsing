@@ -3,10 +3,11 @@
 Adapted from dikidi_pokrasote/dikidi_parser.py.
 Works with public pages only — no authentication, cookies, or undocumented write API.
 
-Parser flow:
-1. Fetch main page → extract company info, prices, durations for visible services
-2. Fetch /services page → extract FULL service list with images
-3. Merge by service name → complete service list with prices + images
+Parser flow (current DIKIDI site structure):
+1. Fetch main profile page → extract company info via embedded data-options JSON
+2. Fetch /services page → extract FULL service list from .service elements
+   (each has name, category, price, duration, image, service_id, booking link)
+3. Build complete ParsedProfile with services and categories
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -110,87 +111,94 @@ def extract_company_id(url: str) -> str | None:
 
 
 def build_services_url(base_url: str, company_id: str) -> str:
-    """Build the full services page URL."""
-    return f"https://dikidi.ru/ru/profile/services/{company_id}/"
+    """Build the full services page URL.
 
-
-def parse_service_from_main_element(el: Any, source_url: str) -> dict[str, Any]:
-    """Parse a single service from a .service HTML element on the main page.
-
-    Text format: "Name Category Price RUB Duration Записаться"
-    Example: "Бондирование ногтей Маникюр 1 600 RUB 50 м Записаться"
+    DIKIDI now serves services under a readable profile slug, e.g.
+    https://dikidi.ru/ru/profile/manikyur_u_yulii_isaenko_2194094/services
+    The /services page redirects (301) to that slug URL, so we fetch the slug
+    variant directly.
     """
-    data_id = el.get("data-id") or el.get("data-service-id") or ""
-    full_text = clean_text(el)
+    # Try the readable profile-slug services URL first
+    slug_url = f"https://dikidi.ru/ru/profile/{company_id}/services/"
+    return slug_url
 
-    # Service URL
-    link = el.select_one("a[href]")
+
+def parse_service_from_service_element(el: Any, base_url: str) -> dict[str, Any]:
+    """Parse a single service from a .service element on the /services page.
+
+    Structure:
+    <div class="service" data-name="Бондирование ногтей" data-category="6284865">
+        <img class="desktop" src="..."/>
+        <div class="about">
+            <div class="text-about">
+                <a class="title" href="/ru/profile/.../service/23885043">Name</a>
+                <div class="type">Маникюр</div>
+            </div>
+        </div>
+        <div class="details">
+            <div class="text-details">
+                <div class="price">1 600 RUB</div>
+                <div class="time">50 м</div>
+            </div>
+        </div>
+    </div>
+    """
+    data_id = el.get("data-service-id") or el.get("data-id") or ""
+    service_name = el.get("data-name") or ""
+    category = el.get("data-category") or ""
+
+    # Service URL + service_id from the title link
+    link = el.select_one("a.title[href]")
     service_url = ""
     if link and link.get("href"):
         href = link["href"]
-        service_url = urljoin("https://dikidi.ru", href)
-    if not service_url and el.name == "a" and el.get("href"):
-        service_url = urljoin("https://dikidi.ru", el.get("href"))
-
-    # Extract service_id from URL if data-id not available (e.g. /services page)
-    if not data_id and service_url:
-        m = re.search(r"/service/(\d+)", service_url)
-        if m:
-            data_id = m.group(1)
-
-    # Service name — first link text
-    name_el = el.select_one("a")
-    service_name = clean_text(name_el) if name_el else ""
+        service_url = urljoin(base_url, href)
+        if not data_id:
+            m = re.search(r"/service/(\d+)", href)
+            if m:
+                data_id = m.group(1)
+    if not service_name and link:
+        service_name = clean_text(link)
 
     # Image URL
-    img_el = el.select_one("img")
-    image_url = img_el.get("src", "") if img_el else ""
+    img_el = el.select_one("img.desktop[src], img.mobile[src], img[src]")
+    image_url = ""
+    if img_el:
+        image_url = img_el.get("src", "") or img_el.get("data-src", "")
 
-    # Extract price (number before RUB)
-    price_match = re.search(r"(\d[\d\s]*)\s*RUB", full_text)
+    # Category name from .type div (fall back to data-category)
+    type_el = el.select_one(".type")
+    category_name = clean_text(type_el) if type_el else ""
+
+    # Price
+    price_el = el.select_one(".price")
+    price_text = clean_text(price_el) if price_el else ""
+    price_match = re.search(r"(\d[\d\s]*)\s*RUB", price_text)
     price = ""
+    is_from = bool(re.search(r"\bот\b", price_text, re.IGNORECASE))
     if price_match:
         price = number_or_blank(price_match.group(1).replace(" ", ""))
 
-    # Check for "от" prefix
-    is_from = bool(re.search(r"\bот\b", full_text, re.IGNORECASE))
+    # Duration
+    time_el = el.select_one(".time")
+    duration_text = clean_text(time_el) if time_el else ""
+    duration_minutes = parse_duration_text(duration_text) if duration_text else ""
 
-    # Extract category
-    category = ""
-    cat_match = re.search(
-        r"(?:Маникюр|Педикюр|Окрашивание|Стрижка|Укладка|Ламинирование|Наращивание|Эпиляция|Массаж|Косметология|Брови|Ресницы|Уход|Другое)",
-        full_text,
-    )
-    if cat_match:
-        category = cat_match.group(0)
-
-    if not category and service_name:
-        remaining = full_text.replace(service_name, "", 1).strip()
-        first_word = remaining.split()[0] if remaining.split() else ""
-        if first_word and first_word not in ("RUB", "от", "Записаться"):
-            category = first_word
-
-    # Extract duration
-    duration_minutes = parse_duration_text(full_text)
-    duration_text = ""
-    dur_match = re.search(r"(\d+\s*[чм](?:\s*\d+\s*м)?)", full_text)
-    if dur_match:
-        duration_text = dur_match.group(1)
-
-    price_text = ("от " if is_from and price != "" else "") + (
-        f"{price} RUB" if price != "" else ""
+    price_text_formatted = (
+        ("от " if is_from and price != "" else "")
+        + (f"{price} RUB" if price != "" else "")
     )
 
     return {
         "service_id": str(data_id),
         "service_name": service_name,
-        "category": category,
+        "category": category_name or category,
         "subcategory": "",
-        "category_path": category,
+        "category_path": category_name or category,
         "price": price,
         "price_min": price if is_from else "",
         "price_max": "",
-        "price_text": price_text,
+        "price_text": price_text_formatted,
         "currency": "RUB" if price != "" else "",
         "duration_minutes": duration_minutes,
         "duration_text": duration_text,
@@ -200,7 +208,7 @@ def parse_service_from_main_element(el: Any, source_url: str) -> dict[str, Any]:
         "staff_or_specialist": "",
         "variants": "",
         "booking_available": "yes",
-        "source_url": source_url,
+        "source_url": base_url,
         "scraped_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "extraction_status": "ok",
         "extraction_notes": "",
@@ -208,66 +216,20 @@ def parse_service_from_main_element(el: Any, source_url: str) -> dict[str, Any]:
 
 
 def parse_services_page(html: str, base_url: str) -> list[dict[str, Any]]:
-    """Parse the full /services page to get all services with images, prices, categories.
+    """Parse the /services page to get all services with images, prices, categories.
 
-    The /services page has .service elements with:
-    - Full text: "Name Category Price RUB Duration Записаться"
-    - <div class="type">Category</div>
-    - <img alt="Name" src="...">
-    - <a href="/service/..."> link
+    Each .service element contains full service data.
     """
     soup = BeautifulSoup(html, "html.parser")
     services = []
 
-    # Method 1: Look for .service elements — each has full service data
     service_els = soup.select(".service")
-    if service_els:
-        for el in service_els:
-            svc = parse_service_from_main_element(el, base_url)
+    for el in service_els:
+        svc = parse_service_from_service_element(el, base_url)
+        if svc["service_name"]:
+            services.append(svc)
 
-            # Override image_url from img tag (parse_service_from_main_element already does this)
-            img = el.select_one("img")
-            if img:
-                svc["image_url"] = img.get("src", "") or img.get("data-src", "")
-
-            # Use <div class="type"> for cleaner category if available
-            type_el = el.select_one(".type")
-            if type_el:
-                svc["category"] = clean_text(type_el)
-
-            if svc["service_name"]:
-                services.append(svc)
-
-    # Method 2: Fallback — look for img tags with service-like alt text
-    if not services:
-        for img in soup.find_all("img"):
-            alt = img.get("alt", "").strip()
-            src = img.get("src", "") or img.get("data-src", "")
-
-            if not alt or not src:
-                continue
-            if alt in ("", "Close", "Cookie settings"):
-                continue
-            if "/assets/" in src or "cookie" in src.lower() or "icon-" in src:
-                continue
-
-            service_url = ""
-            parent = img.find_parent("a")
-            if parent and parent.get("href"):
-                service_url = urljoin(base_url, parent["href"])
-
-            services.append({
-                "service_name": alt,
-                "image_url": src,
-                "service_url": service_url,
-                "price": "",
-                "category": "",
-                "duration_minutes": "",
-                "duration_text": "",
-                "service_id": "",
-            })
-
-    # Deduplicate by service_name (services page often has duplicates)
+    # Deduplicate by service_name (services page may contain duplicates)
     seen = set()
     unique = []
     for s in services:
@@ -363,10 +325,8 @@ class DikidiParser:
 
         Returns description text or empty string if not found / on error.
         """
-        # Extract service_id from URL if not provided
         if not service_id and service_url:
-            import re as _re
-            m = _re.search(r"/service/(\d+)", service_url)
+            m = re.search(r"/service/(\d+)", service_url)
             if m:
                 service_id = m.group(1)
         # Build correct URL for service card: https://dikidi.ru/{id}?p=2.pi-ssm-si&s={service_id}
@@ -394,7 +354,7 @@ class DikidiParser:
         Flow:
         1. Fetch main page → company info + prices/durations for visible services
         2. Fetch /services page → full service list with images
-        3. Merge by service name → complete service list with prices + images
+        3. Merge → complete service list with prices + images
         4. (Optional) Fetch each service card → description
         """
         logger.info("Starting parse: %s", url)
@@ -405,54 +365,35 @@ class DikidiParser:
 
         self.company_id = company_id
 
-        # === Step 1: Fetch main page ===
+        # === Step 1: Fetch main page — company info ===
         landing = self._request_with_retries(url)
-        options = load_options(landing.text)
-        step_data = options.get("step_data", {})
-
-        # Extract company info
-        company = step_data.get("company", {})
         soup = BeautifulSoup(landing.text, "html.parser")
-        title_node = soup.select_one("title")
-        company_name = clean_text(title_node) or company.get("name") or f"Dikidi {company_id}"
 
-        address = company.get("address")
-        phones = company.get("phones", [])
-        phone = phones[0] if phones else company.get("phone")
-        description = company.get("description") or ""
+        company_name = ""
+        address = None
+        phone = None
+        description = None
+
+        # Try embedded data-options JSON for company info (may or may not be present)
+        try:
+            options = load_options(landing.text)
+            step_data = options.get("step_data", {})
+            company = step_data.get("company", {})
+            if company:
+                company_name = company.get("name") or company_name
+                address = company.get("address") or address
+                phones = company.get("phones", [])
+                phone = phones[0] if phones else company.get("phone")
+                description = company.get("description") or description
+        except Exception as exc:
+            logger.debug("No data-options company info on main page: %s", exc)
+
+        # Fallback: <title>
+        if not company_name:
+            title_node = soup.select_one("title")
+            company_name = clean_text(title_node) or f"Dikidi {company_id}"
 
         scraped_at = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
-
-        # Parse visible services from main page (for prices/durations)
-        main_services: dict[str, dict[str, Any]] = {}  # name → parsed data
-
-        catalog_list = step_data.get("list")
-        if isinstance(catalog_list, list) and len(catalog_list) > 0:
-            # Salon catalog format
-            for category in catalog_list:
-                cat_name = str(category.get("name") or category.get("category_value") or "")
-                services = category.get("services") or []
-                for service in services:
-                    name = service.get("name", "")
-                    if name:
-                        main_services[name] = {
-                            "price": number_or_blank(service.get("cost", service.get("price"))),
-                            "duration": number_or_blank(service.get("time")),
-                            "category": cat_name,
-                            "service_id": str(service.get("company_service_id") or service.get("id") or ""),
-                        }
-        else:
-            # Master personal page: parse .service elements
-            view_html = step_data.get("view", "")
-            if view_html:
-                view_soup = BeautifulSoup(view_html, "html.parser")
-                service_els = view_soup.select(".service")
-                for el in service_els:
-                    svc = parse_service_from_main_element(el, url)
-                    if svc["service_name"]:
-                        main_services[svc["service_name"]] = svc
-
-        logger.info("Found %s services on main page (with prices)", len(main_services))
 
         # === Step 2: Fetch /services page for full list with images ===
         services_url = build_services_url(url, company_id)
@@ -460,45 +401,39 @@ class DikidiParser:
 
         try:
             services_page = self._request_with_retries(services_url)
-            all_services = parse_services_page(services_page.text, url)
+            # Follow effective URL (the site may redirect to a slug URL)
+            effective_base = str(services_page.url)
+            all_services = parse_services_page(services_page.text, effective_base)
         except Exception as exc:
             logger.warning("Could not fetch /services page: %s", exc)
 
-        # If no services from /services page, fall back to main page services
-        if not all_services:
-            logger.warning("No services from /services page, using main page services only")
-            all_services = [
-                {"service_name": name, "image_url": "", "service_url": data.get("service_url", "")}
-                for name, data in main_services.items()
-            ]
-
-        # === Step 3: Merge — services page has full data, main page as fallback ==
+        # === Step 3: Build parsed services ===
         categories_map: dict[str, dict[str, Any]] = {}
         parsed_services: list[ParsedService] = []
 
         for svc in all_services:
             name = svc["service_name"]
-            main_data = main_services.get(name, {})
+            category = svc.get("category") or "Услуги"
 
-            # Prefer services page data, fall back to main page
-            price = svc.get("price") or main_data.get("price", "")
-            duration_raw = svc.get("duration_minutes") or main_data.get("duration_minutes", "")
-            category = svc.get("category") or main_data.get("category", "Услуги")
-            service_id = svc.get("service_id") or main_data.get("service_id", "")
-
-            is_from = bool(re.search(r"\bот\b", str(price), re.IGNORECASE)) if isinstance(price, str) else False
-            price_clean = number_or_blank(price) if price != "" else ""
-            price_text = ("от " if is_from and price_clean != "" else "") + (
-                f"{price_clean} RUB" if price_clean != "" else ""
+            price_raw = svc.get("price", "")
+            price_clean = number_or_blank(price_raw) if price_raw != "" else ""
+            is_from = bool(re.search(r"\bот\b", str(price_raw), re.IGNORECASE)) if isinstance(price_raw, str) else False
+            price_text = (
+                ("от " if is_from and price_clean != "" else "")
+                + (f"{price_clean} RUB" if price_clean != "" else "")
             )
-            # duration is already in minutes (int) from parse_service_from_main_element
+
+            duration_raw = svc.get("duration_minutes", "")
             if isinstance(duration_raw, (int, float)):
                 duration_minutes = int(duration_raw)
                 duration_text = format_duration(duration_minutes)
             elif duration_raw != "":
                 parsed_dur = parse_duration_text(str(duration_raw))
                 duration_minutes = parsed_dur if isinstance(parsed_dur, (int, float)) else ""
-                duration_text = format_duration(duration_minutes) if isinstance(duration_minutes, (int, float)) else str(duration_raw)
+                duration_text = (
+                    format_duration(duration_minutes) if isinstance(duration_minutes, (int, float))
+                    else str(duration_raw)
+                )
             else:
                 duration_minutes = ""
                 duration_text = ""
@@ -518,7 +453,7 @@ class DikidiParser:
 
             parsed_services.append(
                 ParsedService(
-                    service_id=service_id,
+                    service_id=svc["service_id"],
                     service_name=name,
                     category=cat_key,
                     subcategory="",
