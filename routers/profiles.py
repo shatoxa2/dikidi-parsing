@@ -295,3 +295,89 @@ async def get_yml(
             "Content-Disposition": f'attachment; filename="dikidi_{profile.dikidi_id}.yml"'
         },
     )
+
+
+@router.post("/profiles/parse-all")
+async def parse_all_profiles(
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
+):
+    """Запустить парсинг всех профилей текущего пользователя (по кнопке).
+
+    Возвращает статистику по каждому профилю.
+    """
+    from services.scheduler_service import _parse_all_profiles_async
+
+    result = await db.execute(
+        select(Profile).where(Profile.user_id == current_user.id)
+    )
+    profiles = result.scalars().all()
+
+    if not profiles:
+        return {"message": "No profiles found", "results": []}
+
+    parser = DikidiParser(timeout=30, retries=3, delay=1.0)
+    results = []
+
+    for profile in profiles:
+        try:
+            parsed = parser.parse(profile.dikidi_url, fetch_descriptions=False)
+        except Exception as exc:
+            logger.exception("Failed to parse profile %s", profile.dikidi_id)
+            results.append({
+                "profile_id": profile.id,
+                "dikidi_id": profile.dikidi_id,
+                "status": "error",
+                "error": str(exc),
+            })
+            continue
+
+        profile.company_name = parsed.company_name
+        profile.address = parsed.address
+        profile.phone = parsed.phone
+        profile.description = parsed.description
+        profile.last_parsed_at = datetime.fromisoformat(parsed.scraped_at)
+
+        await db.execute(delete(Service).where(Service.profile_id == profile.id))
+
+        for svc in parsed.services:
+            price_val = svc.price if svc.price not in ("", None) else 0.0
+            try:
+                price_val = float(price_val)
+            except (ValueError, TypeError):
+                price_val = 0.0
+
+            duration_val = None
+            if svc.duration_minutes not in ("", None):
+                try:
+                    duration_val = int(svc.duration_minutes)
+                except (ValueError, TypeError):
+                    duration_val = None
+
+            new_service = Service(
+                profile_id=profile.id,
+                name=svc.service_name,
+                description=svc.description,
+                price=price_val,
+                duration_minutes=duration_val,
+                categories=[svc.category] if svc.category else [],
+                image_url=svc.image_url,
+            )
+            db.add(new_service)
+
+        await db.commit()
+
+        results.append({
+            "profile_id": profile.id,
+            "dikidi_id": profile.dikidi_id,
+            "company_name": parsed.company_name,
+            "status": "ok",
+            "total_services": parsed.total_services,
+            "services_with_price": parsed.services_with_price,
+            "categories": len(parsed.categories),
+        })
+
+    return {
+        "message": f"Parsed {len(results)} profile(s)",
+        "results": results,
+    }

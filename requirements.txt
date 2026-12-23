@@ -10,3 +10,4 @@ beautifulsoup4==4.12.2
 lxml==4.9.3
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
+apscheduler==3.11.4
