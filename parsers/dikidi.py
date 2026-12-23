@@ -202,47 +202,35 @@ def parse_service_from_main_element(el: Any, source_url: str) -> dict[str, Any]:
 
 
 def parse_services_page(html: str, base_url: str) -> list[dict[str, Any]]:
-    """Parse the full /services page to get all services with images.
+    """Parse the full /services page to get all services with images, prices, categories.
 
-    The /services page has a different structure than the main page:
-    - No newrecord2[data-options]
-    - Service items as .service elements or img tags with alt=name
+    The /services page has .service elements with:
+    - Full text: "Name Category Price RUB Duration Записаться"
+    - <div class="type">Category</div>
+    - <img alt="Name" src="...">
+    - <a href="/service/..."> link
     """
     soup = BeautifulSoup(html, "html.parser")
     services = []
 
-    # Method 1: Look for .service elements
+    # Method 1: Look for .service elements — each has full service data
     service_els = soup.select(".service")
     if service_els:
         for el in service_els:
-            # Get image
+            svc = parse_service_from_main_element(el, base_url)
+
+            # Override image_url from img tag (parse_service_from_main_element already does this)
             img = el.select_one("img")
-            image_url = ""
             if img:
-                image_url = img.get("src", "") or img.get("data-src", "")
+                svc["image_url"] = img.get("src", "") or img.get("data-src", "")
 
-            # Get service name from alt or link text
-            service_name = ""
-            if img and img.get("alt"):
-                service_name = str(img.get("alt")).strip()
-            else:
-                name_el = el.select_one("a")
-                service_name = clean_text(name_el) if name_el else clean_text(el)
+            # Use <div class="type"> for cleaner category if available
+            type_el = el.select_one(".type")
+            if type_el:
+                svc["category"] = clean_text(type_el)
 
-            # Get service URL
-            service_url = ""
-            link = el.select_one("a[href]")
-            if link and link.get("href"):
-                service_url = urljoin(base_url, link["href"])
-            if not service_url and el.name == "a" and el.get("href"):
-                service_url = urljoin(base_url, el.get("href"))
-
-            if service_name:
-                services.append({
-                    "service_name": service_name,
-                    "image_url": image_url,
-                    "service_url": service_url,
-                })
+            if svc["service_name"]:
+                services.append(svc)
 
     # Method 2: Fallback — look for img tags with service-like alt text
     if not services:
@@ -252,7 +240,6 @@ def parse_services_page(html: str, base_url: str) -> list[dict[str, Any]]:
 
             if not alt or not src:
                 continue
-            # Skip non-service images
             if alt in ("", "Close", "Cookie settings"):
                 continue
             if "/assets/" in src or "cookie" in src.lower() or "icon-" in src:
@@ -267,6 +254,11 @@ def parse_services_page(html: str, base_url: str) -> list[dict[str, Any]]:
                 "service_name": alt,
                 "image_url": src,
                 "service_url": service_url,
+                "price": "",
+                "category": "",
+                "duration_minutes": "",
+                "duration_text": "",
+                "service_id": "",
             })
 
     # Deduplicate by service_name (services page often has duplicates)
@@ -440,7 +432,7 @@ class DikidiParser:
                 for name, data in main_services.items()
             ]
 
-        # === Step 3: Merge ===
+        # === Step 3: Merge — services page has full data, main page as fallback ==
         categories_map: dict[str, dict[str, Any]] = {}
         parsed_services: list[ParsedService] = []
 
@@ -448,23 +440,25 @@ class DikidiParser:
             name = svc["service_name"]
             main_data = main_services.get(name, {})
 
-            price = main_data.get("price", "")
-            duration_minutes_raw = main_data.get("duration_minutes", "")
-            category = main_data.get("category", "Услуги")
-            service_id = main_data.get("service_id", "")
+            # Prefer services page data, fall back to main page
+            price = svc.get("price") or main_data.get("price", "")
+            duration_raw = svc.get("duration_minutes") or main_data.get("duration_minutes", "")
+            category = svc.get("category") or main_data.get("category", "Услуги")
+            service_id = svc.get("service_id") or main_data.get("service_id", "")
 
             is_from = bool(re.search(r"\bот\b", str(price), re.IGNORECASE)) if isinstance(price, str) else False
             price_clean = number_or_blank(price) if price != "" else ""
             price_text = ("от " if is_from and price_clean != "" else "") + (
                 f"{price_clean} RUB" if price_clean != "" else ""
             )
-            # duration_minutes_raw is already in minutes (int) from main page parse
-            if isinstance(duration_minutes_raw, (int, float)):
-                duration_minutes = int(duration_minutes_raw)
+            # duration is already in minutes (int) from parse_service_from_main_element
+            if isinstance(duration_raw, (int, float)):
+                duration_minutes = int(duration_raw)
                 duration_text = format_duration(duration_minutes)
-            elif duration_minutes_raw != "":
-                duration_minutes = parse_duration_text(str(duration_minutes_raw))
-                duration_text = format_duration(duration_minutes) if isinstance(duration_minutes, (int, float)) else str(duration_minutes_raw)
+            elif duration_raw != "":
+                parsed_dur = parse_duration_text(str(duration_raw))
+                duration_minutes = parsed_dur if isinstance(parsed_dur, (int, float)) else ""
+                duration_text = format_duration(duration_minutes) if isinstance(duration_minutes, (int, float)) else str(duration_raw)
             else:
                 duration_minutes = ""
                 duration_text = ""
