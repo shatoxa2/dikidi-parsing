@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from database import init_db
 from services import scheduler_service
 
@@ -16,6 +17,11 @@ async def startup_event():
 @app.on_event("shutdown")
 async def shutdown_event():
     scheduler_service.stop_scheduler()
+
+
+@app.get("/", include_in_schema=False)
+async def root():
+    return RedirectResponse(url="/docs")
 
 
 app.add_middleware(
