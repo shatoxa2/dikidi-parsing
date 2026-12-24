@@ -411,9 +411,16 @@ async def parse_all_profiles(
 
     Возвращает статистику по каждому профилю.
     """
+    global _parsing_in_progress
+
     # Защита от двойного запуска парсинга
+    if _parsing_in_progress:
+        raise HTTPException(
+            status_code=409,
+            detail="Парсинг уже выполняется. Подождите завершения и попробуйте снова.",
+        )
+
     async with _parse_lock:
-        global _parsing_in_progress
         if _parsing_in_progress:
             raise HTTPException(
                 status_code=409,
