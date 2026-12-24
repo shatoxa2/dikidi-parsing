@@ -1,7 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
-from fastapi.responses import RedirectResponse
 from pathlib import Path
 from database import init_db
 from services import scheduler_service
@@ -24,6 +23,18 @@ async def shutdown_event():
 @app.get("/", include_in_schema=False)
 async def root():
     html_path = Path(__file__).parent / "static_welcome.html"
+    return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+
+
+@app.get("/register", include_in_schema=False)
+async def register_page():
+    html_path = Path(__file__).parent / "static_register.html"
+    return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+
+
+@app.get("/login", include_in_schema=False)
+async def login_page():
+    html_path = Path(__file__).parent / "static_login.html"
     return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
 

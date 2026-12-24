@@ -12,53 +12,50 @@
             min-height: 100vh;
             color: #333;
             line-height: 1.6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         .container {
-            max-width: 700px;
-            margin: 0 auto;
-            padding: 40px 20px;
+            max-width: 420px;
+            width: 90%;
         }
         .card {
             background: rgba(255, 255, 255, 0.95);
             border-radius: 16px;
-            padding: 40px;
+            padding: 40px 32px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
         }
         h1 {
             color: #4a5568;
-            font-size: 28px;
-            margin-bottom: 16px;
+            font-size: 26px;
+            text-align: center;
+            margin-bottom: 8px;
         }
         p.subtitle {
             color: #718096;
-            font-size: 16px;
+            font-size: 15px;
+            text-align: center;
             margin-bottom: 32px;
         }
         .feature {
             display: flex;
             align-items: flex-start;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            color: #4a5568;
         }
         .feature-icon {
-            width: 48px;
-            height: 48px;
+            width: 32px;
+            height: 32px;
             background: #e2e8f0;
-            border-radius: 12px;
+            border-radius: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-right: 16px;
+            margin-right: 12px;
             flex-shrink: 0;
-            font-size: 20px;
-        }
-        .feature-text h3 {
-            color: #2d3748;
-            font-size: 18px;
-            margin-bottom: 6px;
-        }
-        .feature-text p {
-            color: #718096;
-            font-size: 14px;
+            font-size: 16px;
         }
         .btn-group {
             display: flex;
@@ -67,14 +64,17 @@
             flex-wrap: wrap;
         }
         .btn {
-            padding: 12px 24px;
+            flex: 1;
+            min-width: 160px;
+            padding: 14px 20px;
             border: none;
-            border-radius: 8px;
+            border-radius: 10px;
             font-size: 15px;
             font-weight: 600;
             cursor: pointer;
             text-decoration: none;
             display: inline-block;
+            text-align: center;
             transition: transform 0.1s, opacity 0.1s;
         }
         .btn:active { transform: scale(0.98); }
@@ -89,10 +89,10 @@
         }
         .btn-secondary:hover { background: #cbd5e0; }
         .api-docs {
-            margin-top: 32px;
-            padding-top: 24px;
+            margin-top: 28px;
+            padding-top: 20px;
             border-top: 1px solid #e2e8f0;
-            font-size: 13px;
+            font-size: 12px;
             color: #a0aec0;
             text-align: center;
         }
@@ -110,43 +110,31 @@
 
             <div class="feature">
                 <div class="feature-icon">🔐</div>
-                <div class="feature-text">
-                    <h3>Регистрация и вход</h3>
-                    <p>Создайте аккаунт с подтверждением согласия на обработку персональных данных (152-ФЗ).</p>
-                </div>
+                <div>Регистрация с согласием на обработку персональных данных (152-ФЗ)</div>
             </div>
 
             <div class="feature">
                 <div class="feature-icon">🏪</div>
-                <div class="feature-text">
-                    <h3>Ваши профили</h3>
-                    <p>Добавьте профили салонов красоты с Dikidi — каждый пользователь видит только свои.</p>
-                </div>
+                <div>Ваши профили — изоляция между пользователями</div>
             </div>
 
             <div class="feature">
                 <div class="feature-icon">🔄</div>
-                <div class="feature-text">
-                    <h3>Парсинг по кнопке</h3>
-                    <p>Запустите перепарсинг всех профилей вручную или настройте автоматическое обновление раз в 6 часов.</p>
-                </div>
+                <div>Парсинг по кнопке или автоматически раз в 6 часов</div>
             </div>
 
             <div class="feature">
                 <div class="feature-icon">📄</div>
-                <div class="feature-text">
-                    <h3>YML-выгрузка</h3>
-                    <p>Скачайте готовый YML-файл с ценами, категориями и описанием услуг для загрузки в Яндекс и 2ГИС.</p>
-                </div>
+                <div>YML-выгрузка для Яндекс и 2ГИС</div>
             </div>
 
             <div class="btn-group">
-                <a href="/docs" class="btn btn-primary">API документация</a>
-                <a href="/api/v1/auth/register" class="btn btn-secondary">Зарегистрироваться</a>
+                <a href="/register" class="btn btn-primary">Регистрация</a>
+                <a href="/login" class="btn btn-secondary">Вход</a>
             </div>
 
             <div class="api-docs">
-                <p>Полная документация API: <a href="/docs">/docs</a></p>
+                <p>API документация: <a href="/docs">/docs</a></p>
             </div>
         </div>
     </div>
