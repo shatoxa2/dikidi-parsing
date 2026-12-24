@@ -842,25 +842,35 @@
 
         async function checkQueueStatus() {
             try {
-                const resp = await fetch(`${API_BASE}/profiles/parse-all`, {
-                    method: 'POST',
+                const resp = await fetch(`${API_BASE}/profiles/queue-status`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (resp.status === 202) {
-                    const data = await resp.json();
-                    const banner = document.getElementById('queueBanner');
-                    banner.classList.remove('hidden');
-                    document.getElementById('queueText').textContent = data.detail || 'Ваш запрос в очереди на парсинг.';
-                    document.getElementById('queuePosition').textContent = data.position
-                        ? `Позиция в очереди: ${data.position}`
-                        : '';
-                    showToast(data.detail || 'Парсинг поставлен в очередь. Запустится автоматически.', 'info');
-                } else if (resp.ok) {
-                    const data = await resp.json();
-                    document.getElementById('queueBanner').classList.add('hidden');
-                    showToast(data.message || 'Парсинг запущен.', 'success');
-                    setTimeout(loadProfiles, 2000);
+                if (resp.status === 401) { logout(); return; }
+                const data = await resp.json();
+
+                const banner = document.getElementById('queueBanner');
+                const text = document.getElementById('queueText');
+                const position = document.getElementById('queuePosition');
+
+                if (data.status === 'idle') {
+                    banner.classList.add('hidden');
+                    return;
                 }
+
+                // Есть активный парсинг или записи в очереди — показываем баннер
+                banner.classList.remove('hidden');
+                if (data.active) {
+                    text.textContent = 'Парсинг выполняется в фоне…';
+                } else {
+                    text.textContent = 'Вы в очереди на парсинг.';
+                }
+                position.textContent = data.position
+                    ? `Позиция в очереди: ${data.position}`
+                    : '';
+                position.style.cursor = 'pointer';
+                position.onclick = () => {
+                    showToast(data.detail, 'info');
+                };
             } catch (e) {
                 // ignore - queue check is informational
             }
@@ -893,22 +903,25 @@
                     showToast(data.detail || 'Запрос поставлен в очередь.', 'info');
                 } else if (resp.ok) {
                     const data = await resp.json();
-                    document.getElementById('queueBanner').classList.add('hidden');
-                    showToast('Парсинг завершён.', 'success');
-                    setTimeout(loadProfiles, 1500);
+                    showToast('Парсинг запущен.', 'success');
+                    setTimeout(() => {
+                        loadProfiles();
+                        checkQueueStatus();
+                    }, 1500);
                 } else {
                     const err = await resp.json();
-                    document.getElementById('queueBanner').classList.add('hidden');
                     showToast(err.detail || 'Ошибка парсинга.', 'error');
                 }
             } catch (e) {
-                document.getElementById('queueBanner').classList.add('hidden');
                 showToast('Ошибка соединения.', 'error');
             } finally {
                 btn.disabled = false;
                 loading.style.display = 'none';
                 document.getElementById(`profile-${profileId}`).classList.remove('parsing');
-                setTimeout(loadProfiles, 1000);
+                setTimeout(() => {
+                    loadProfiles();
+                    checkQueueStatus();
+                }, 1000);
             }
         }
 

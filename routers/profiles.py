@@ -504,6 +504,55 @@ async def _parse_user_profiles(
     }
 
 
+@router.get("/profiles/queue-status")
+async def get_queue_status(
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
+):
+    """Получить текущий статус очереди парсинга без создания новой записи."""
+    user_id = current_user.id
+
+    active = await db.execute(
+        select(ParseQueue).where(
+            ParseQueue.user_id == user_id,
+            ParseQueue.status == "active",
+        )
+    )
+    active_entry = active.scalar_one_or_none()
+
+    queued = await db.execute(
+        select(ParseQueue).where(
+            ParseQueue.user_id == user_id,
+            ParseQueue.status == "queued",
+        ).order_by(ParseQueue.created_at.asc())
+    )
+    queued_entries = queued.scalars().all()
+
+    if not active_entry and not queued_entries:
+        return {"status": "idle", "active": False, "queued_count": 0, "position": None}
+
+    # Считаем позицию первой queued записи
+    position = None
+    if queued_entries:
+        first = queued_entries[0]
+        pos = await db.execute(
+            select(func.count(ParseQueue.id)).where(
+                ParseQueue.user_id == user_id,
+                ParseQueue.status == "queued",
+                ParseQueue.id <= first.id,
+            )
+        )
+        position = pos.scalar_one()
+
+    return {
+        "status": "active" if active_entry else "queued",
+        "active": active_entry is not None,
+        "queued_count": len(queued_entries),
+        "position": position,
+        "detail": "Парсинг выполняется" if active_entry else f"Вы в очереди. Позиция: {position}",
+    }
+
+
 @router.post("/profiles/parse-all")
 async def parse_all_profiles(
     db: Annotated[AsyncSession, Depends(get_session)] = None,
