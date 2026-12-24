@@ -26,6 +26,7 @@ class ProfileSchema(BaseModel):
     phone: Optional[str] = None
     description: Optional[str] = None
     services: List[ServiceSchema] = []
+    services_count: Optional[int] = None
     last_parsed_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
 
