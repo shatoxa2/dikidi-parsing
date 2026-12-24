@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Depends, Response, status, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
-from database import Profile, Service
+from database import Profile, Service, async_session_maker
 from models import ProfileSchema, ProfileCreate, ServiceSchema
 from parsers.dikidi import DikidiParser, ParsedProfile, ParsedService
 from exporters.yml import generate_yml
@@ -19,14 +19,9 @@ logger = logging.getLogger("dikidi.api")
 
 router = APIRouter()
 
-# --- Защита от двойного запуска парсинга (per-user) ---
-_parse_locks: Dict[int, asyncio.Lock] = {}
-_parsing_in_progress: Dict[int, bool] = {}
-
-def _get_user_lock(user_id: int) -> asyncio.Lock:
-    if user_id not in _parse_locks:
-        _parse_locks[user_id] = asyncio.Lock()
-    return _parse_locks[user_id]
+# --- Очередь парсинга на пользователя (per-user) ---
+_parse_active: Dict[int, bool] = {}
+_parse_queued_count: Dict[int, int] = {}
 
 # --- Rate limiting для публичных скачиваний (Yandex/2GIS) ---
 RATE_LIMIT_MAX = 20          # запросов
@@ -415,47 +410,137 @@ async def parse_all_profiles(
     """Запустить парсинг всех профилей текущего пользователя (по кнопке).
 
     Возвращает статистику по каждому профилю.
+    Если парсинг уже выполняется — запрос встаёт в очередь и выполнится автоматически
+    после завершения текущего.
     """
-    # Защита от двойного запуска парсинга (per-user)
+    # Защита от двойного запуска парсинга (per-user с очередью)
     user_id = current_user.id
 
-    if _parsing_in_progress.get(user_id):
-        raise HTTPException(
-            status_code=409,
-            detail="Парсинг уже выполняется. Подождите завершения и попробуйте снова.",
+    if _parse_active.get(user_id):
+        _parse_queued_count[user_id] = _parse_queued_count.get(user_id, 0) + 1
+        position = _parse_queued_count[user_id]
+        return JSONResponse(
+            status_code=202,
+            content={
+                "status": "queued",
+                "message": "Парсинг уже выполняется. Вы в очереди.",
+                "position": position,
+                "detail": f"Ваш запрос поставлен в очередь. Позиция: {position}. "
+                f"Запустится автоматически после завершения текущего парсинга.",
+            },
         )
 
-    lock = _get_user_lock(user_id)
-    async with lock:
-        if _parsing_in_progress.get(user_id):
-            raise HTTPException(
-                status_code=409,
-                detail="Парсинг уже выполняется. Подождите завершения и попробуйте снова.",
-            )
-        _parsing_in_progress[user_id] = True
-        try:
+    _parse_active[user_id] = True
+    try:
+        result = await db.execute(
+            select(Profile).where(Profile.user_id == current_user.id)
+        )
+        profiles = result.scalars().all()
+
+        if not profiles:
+            return {"message": "No profiles found", "results": []}
+
+        parser = DikidiParser(timeout=30, retries=3, delay=1.0)
+        results = []
+
+        for profile in profiles:
+            try:
+                parsed = parser.parse(profile.dikidi_url, fetch_descriptions=True)
+            except Exception as exc:
+                logger.exception("Failed to parse profile %s", profile.dikidi_id)
+                results.append({
+                    "profile_id": profile.id,
+                    "dikidi_id": profile.dikidi_id,
+                    "status": "error",
+                    "error": str(exc),
+                })
+                continue
+
+            profile.company_name = parsed.company_name
+            profile.address = parsed.address
+            profile.phone = parsed.phone
+            profile.description = parsed.description
+            profile.last_parsed_at = datetime.fromisoformat(parsed.scraped_at)
+
+            await db.execute(delete(Service).where(Service.profile_id == profile.id))
+
+            for svc in parsed.services:
+                price_val = svc.price if svc.price not in ("", None) else 0.0
+                try:
+                    price_val = float(price_val)
+                except (ValueError, TypeError):
+                    price_val = 0.0
+
+                duration_val = None
+                if svc.duration_minutes not in ("", None):
+                    try:
+                        duration_val = int(svc.duration_minutes)
+                    except (ValueError, TypeError):
+                        duration_val = None
+
+                new_service = Service(
+                    profile_id=profile.id,
+                    name=svc.service_name,
+                    description=svc.description,
+                    price=price_val,
+                    duration_minutes=duration_val,
+                    categories=[svc.category] if svc.category else [],
+                    image_url=svc.image_url,
+                    service_url=svc.service_url,
+                )
+                db.add(new_service)
+
+            await db.commit()
+
+            # Сохраняем YML и XLSX файлы на диск (Вариант А)
+            yml_content = generate_yml(parsed)
+            xlsx_content = generate_xlsx(parsed)
+            save_profile_files(profile.user_id, profile.id, yml_content, xlsx_content)
+
+            results.append({
+                "profile_id": profile.id,
+                "dikidi_id": profile.dikidi_id,
+                "company_name": parsed.company_name,
+                "status": "ok",
+                "total_services": parsed.total_services,
+                "services_with_price": parsed.services_with_price,
+                "categories": len(parsed.categories),
+            })
+
+        return {
+            "message": f"Parsed {len(results)} profile(s)",
+            "results": results,
+        }
+    finally:
+        # Обработка очереди: если есть ожидающие запросы — запускаем следующий
+        if _parse_queued_count.get(user_id, 0) > 0:
+            _parse_queued_count[user_id] -= 1
+            asyncio.create_task(_run_queued_parse(current_user))
+        else:
+            _parse_active[user_id] = False
+
+
+async def _run_queued_parse(current_user: object):
+    """Запустить отложенный парсинг из очереди (фоновая задача)."""
+    user_id = current_user.id
+    _parse_active[user_id] = True
+    try:
+        async with async_session_maker() as db:
             result = await db.execute(
                 select(Profile).where(Profile.user_id == current_user.id)
             )
             profiles = result.scalars().all()
 
             if not profiles:
-                return {"message": "No profiles found", "results": []}
+                return
 
             parser = DikidiParser(timeout=30, retries=3, delay=1.0)
-            results = []
 
             for profile in profiles:
                 try:
                     parsed = parser.parse(profile.dikidi_url, fetch_descriptions=True)
                 except Exception as exc:
-                    logger.exception("Failed to parse profile %s", profile.dikidi_id)
-                    results.append({
-                        "profile_id": profile.id,
-                        "dikidi_id": profile.dikidi_id,
-                        "status": "error",
-                        "error": str(exc),
-                    })
+                    logger.exception("Failed to parse profile %s (queued)", profile.dikidi_id)
                     continue
 
                 profile.company_name = parsed.company_name
@@ -494,24 +579,12 @@ async def parse_all_profiles(
 
                 await db.commit()
 
-                # Сохраняем YML и XLSX файлы на диск (Вариант А)
                 yml_content = generate_yml(parsed)
                 xlsx_content = generate_xlsx(parsed)
                 save_profile_files(profile.user_id, profile.id, yml_content, xlsx_content)
-
-                results.append({
-                    "profile_id": profile.id,
-                    "dikidi_id": profile.dikidi_id,
-                    "company_name": parsed.company_name,
-                    "status": "ok",
-                    "total_services": parsed.total_services,
-                    "services_with_price": parsed.services_with_price,
-                    "categories": len(parsed.categories),
-                })
-
-            return {
-                "message": f"Parsed {len(results)} profile(s)",
-                "results": results,
-            }
-        finally:
-            _parsing_in_progress[user_id] = False
+    finally:
+        if _parse_queued_count.get(user_id, 0) > 0:
+            _parse_queued_count[user_id] -= 1
+            asyncio.create_task(_run_queued_parse(current_user))
+        else:
+            _parse_active[user_id] = False
