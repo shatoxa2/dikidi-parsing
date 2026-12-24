@@ -414,11 +414,14 @@
                     previewDiv.innerHTML = '<p style="color:#e53e3e;">Услуг не найдено. Сначала спарсьте профиль.</p>';
                 } else {
                     const listHtml = services.map(s => `
-                        <div style="margin-bottom:6px; padding:6px; background:#f7fafc; border-radius:6px;">
-                            <strong>${escapeHtml(s.name || 'Без названия')}</strong>
-                            ${s.price ? ` <span style="color:#38a169;">${s.price} ₽</span>` : ''}
-                            ${s.duration_minutes ? ` <span style="color:#718096;">· ${s.duration_minutes} мин</span>` : ''}
-                            ${s.description ? `<br><small style="color:#718096;">${escapeHtml(s.description)}</small>` : ''}
+                        <div style="margin-bottom:6px; padding:6px; background:#f7fafc; border-radius:6px; display:flex; gap:8px; align-items:flex-start;">
+                            ${s.image_url ? `<img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.name || 'Услуга')}" style="width:48px; height:48px; object-fit:cover; border-radius:6px;">` : ''}
+                            <div style="flex:1;">
+                                <strong>${escapeHtml(s.name || 'Без названия')}</strong>
+                                ${s.price ? ` <span style="color:#38a169;">${s.price} ₽</span>` : ''}
+                                ${s.duration_minutes ? ` <span style="color:#718096;">· ${s.duration_minutes} мин</span>` : ''}
+                                ${s.description ? `<br><small style="color:#718096; display:block; margin-top:4px;">${escapeHtml(s.description)}</small>` : ''}
+                            </div>
                         </div>
                     `).join('');
                     previewDiv.innerHTML = `<p style="font-weight:600; margin-bottom:8px;">Услуги (${services.length}):</p>${listHtml}`;

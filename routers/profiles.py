@@ -334,7 +334,7 @@ async def parse_all_profiles(
 
     for profile in profiles:
         try:
-            parsed = parser.parse(profile.dikidi_url, fetch_descriptions=False)
+            parsed = parser.parse(profile.dikidi_url, fetch_descriptions=True)
         except Exception as exc:
             logger.exception("Failed to parse profile %s", profile.dikidi_id)
             results.append({

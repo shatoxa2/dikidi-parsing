@@ -83,10 +83,10 @@ def generate_yml(profile: ParsedProfile, currency: str = "RUR") -> str:
             param_staff = SubElement(offer, "param", {"name": "Специалист"})
             param_staff.text = service.staff_or_specialist
 
-        # Picture (if we had image URLs - currently not available from public parser)
-        # if service.image_url:
-        #     picture = SubElement(offer, "picture")
-        #     picture.text = service.image_url
+        # Picture (if available — not all services have images)
+        if service.image_url:
+            picture = SubElement(offer, "picture")
+            picture.text = service.image_url
 
     # Convert to pretty-printed XML string
     rough_string = tostring(root, encoding="unicode")
