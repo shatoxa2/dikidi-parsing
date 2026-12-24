@@ -307,7 +307,7 @@
                 }
 
                 profiles.forEach(p => {
-                    const servicesCount = p.services ? p.services.length : 0;
+                    const servicesCount = p.services_count ?? 0;
                     const item = document.createElement('div');
                     item.className = 'profile-item';
                     item.innerHTML = `
@@ -325,10 +325,15 @@
                             <button class="btn btn-warning" onclick="parseProfile(${p.id})" id="parseBtn-${p.id}">
                                 ${p.last_parsed_at ? 'Перепарсить' : 'Спарсить'}
                             </button>
-                            <a href="${API_BASE}/profiles/${p.id}/yml" class="btn btn-success" download>
-                                Скачать YML
-                            </a>
+                            <button class="btn btn-secondary" onclick="previewServices(${p.id})" id="previewBtn-${p.id}">
+                                Предпросмотр
+                            </button>
+                            ${servicesCount > 0
+                                ? `<a href="${API_BASE}/profiles/${p.id}/yml" class="btn btn-success" download>Скачать YML</a>`
+                                : `<button class="btn btn-success" disabled style="opacity:0.5; cursor:not-allowed;" title="Нет услуг для скачивания. Сначала спарсьте профиль">Скачать YML</button>`
+                            }
                         </div>
+                        <div id="servicesPreview-${p.id}" style="margin-top:12px; display:none; font-size:13px; color:#4a5568; border-top:1px solid #e2e8f0; padding-top:12px;"></div>
                     `;
                     list.appendChild(item);
                 });
@@ -375,6 +380,56 @@
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Перепарсить';
+            }
+        }
+
+        async function previewServices(profileId) {
+            const previewDiv = document.getElementById(`servicesPreview-${profileId}`);
+            const btn = document.getElementById(`previewBtn-${profileId}`);
+
+            if (previewDiv.style.display === 'block') {
+                previewDiv.style.display = 'none';
+                btn.textContent = 'Предпросмотр';
+                return;
+            }
+
+            btn.textContent = 'Загрузка...';
+            try {
+                const response = await fetch(`${API_BASE}/profiles/${profileId}`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+
+                if (response.status === 401) {
+                    localStorage.removeItem('access_token');
+                    window.location.href = '/login';
+                    return;
+                }
+
+                const profile = await response.json();
+                const services = profile.services || [];
+
+                if (services.length === 0) {
+                    previewDiv.innerHTML = '<p style="color:#e53e3e;">Услуг не найдено. Сначала спарсьте профиль.</p>';
+                } else {
+                    const listHtml = services.map(s => `
+                        <div style="margin-bottom:6px; padding:6px; background:#f7fafc; border-radius:6px;">
+                            <strong>${escapeHtml(s.name || 'Без названия')}</strong>
+                            ${s.price ? ` <span style="color:#38a169;">${s.price} ₽</span>` : ''}
+                            ${s.duration_minutes ? ` <span style="color:#718096;">· ${s.duration_minutes} мин</span>` : ''}
+                            ${s.description ? `<br><small style="color:#718096;">${escapeHtml(s.description)}</small>` : ''}
+                        </div>
+                    `).join('');
+                    previewDiv.innerHTML = `<p style="font-weight:600; margin-bottom:8px;">Услуги (${services.length}):</p>${listHtml}`;
+                }
+
+                previewDiv.style.display = 'block';
+                btn.textContent = 'Скрыть';
+            } catch (err) {
+                previewDiv.innerHTML = '<p style="color:#e53e3e;">Ошибка загрузки услуг.</p>';
+                previewDiv.style.display = 'block';
+                btn.textContent = 'Предпросмотр';
             }
         }
 

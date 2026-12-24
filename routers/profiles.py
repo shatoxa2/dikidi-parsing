@@ -78,6 +78,19 @@ async def list_profiles(
     )
     profiles = result.scalars().all()
 
+    # Подсчитываем услуги для каждого профиля (без загрузки самих услуг — лёгкий COUNT)
+    from sqlalchemy import func
+    profile_ids = [p.id for p in profiles]
+    services_count_map = {}
+    if profile_ids:
+        sc_result = await db.execute(
+            select(Service.profile_id, func.count(Service.id))
+            .where(Service.profile_id.in_(profile_ids))
+            .group_by(Service.profile_id)
+        )
+        for pid, cnt in sc_result.all():
+            services_count_map[pid] = cnt
+
     return [
         {
             "id": p.id,
@@ -89,7 +102,7 @@ async def list_profiles(
             "description": p.description,
             "last_parsed_at": p.last_parsed_at,
             "created_at": p.created_at,
-            "services": [],
+            "services_count": services_count_map.get(p.id, 0),
         }
         for p in profiles
     ]
