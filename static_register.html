@@ -5,184 +5,229 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Регистрация — Dikidi Parser</title>
     <style>
+        :root {
+            --color-primary: #1e3a8a;
+            --color-primary-hover: #1e40af;
+            --color-surface: #ffffff;
+            --color-surface-secondary: #f8fafc;
+            --color-border: #e2e8f0;
+            --color-text-primary: #0f172a;
+            --color-text-secondary: #64748b;
+            --color-text-muted: #94a3b8;
+            --color-success: #059669;
+            --color-error: #dc2626;
+            --radius: 8px;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --space-3: 0.75rem;
+            --space-4: 1rem;
+            --space-5: 1.25rem;
+            --space-6: 1.5rem;
+            --space-8: 2rem;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
         * { box-sizing: border-box; margin: 0; padding: 0; }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: var(--font-sans);
+            color: var(--color-text-primary);
+            background: var(--color-surface-secondary);
+            line-height: 1.5;
             min-height: 100vh;
-            color: #333;
-            line-height: 1.6;
             display: flex;
             align-items: center;
             justify-content: center;
         }
-        .container {
-            max-width: 420px;
-            width: 90%;
-        }
+
+        a { color: var(--color-primary); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
         .card {
-            background: rgba(255, 255, 255, 0.95);
-            border-radius: 16px;
-            padding: 40px 32px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 420px;
+            padding: var(--space-6);
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
         }
+
         .header {
             text-align: center;
-            margin-bottom: 32px;
+            margin-bottom: var(--space-6);
         }
+
         .header h1 {
-            color: #4a5568;
-            font-size: 24px;
-            margin-bottom: 8px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: var(--space-2);
         }
+
         .header p {
-            color: #718096;
-            font-size: 15px;
+            font-size: 0.9375rem;
+            color: var(--color-text-secondary);
         }
+
         .form-group {
-            margin-bottom: 18px;
+            margin-bottom: var(--space-4);
         }
+
         .form-group label {
             display: block;
-            font-size: 14px;
-            color: #4a5568;
+            font-size: 0.875rem;
             font-weight: 600;
-            margin-bottom: 6px;
+            color: var(--color-text-primary);
+            margin-bottom: var(--space-2);
         }
+
         .form-group input {
             width: 100%;
-            padding: 12px 14px;
-            border: 2px solid #e2e8f0;
-            border-radius: 10px;
-            font-size: 15px;
+            padding: var(--space-3);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            font-size: 0.9375rem;
             font-family: inherit;
             outline: none;
-            transition: border-color 0.2s;
+            transition: border-color 0.15s, box-shadow 0.15s;
+            background: var(--color-surface);
         }
+
         .form-group input:focus {
-            border-color: #667eea;
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 3px rgb(30 58 138 / 0.1);
         }
+
         .form-group input.error {
-            border-color: #e53e3e;
+            border-color: var(--color-error);
         }
+
         .error-text {
-            color: #e53e3e;
-            font-size: 12px;
-            margin-top: 4px;
+            color: var(--color-error);
+            font-size: 0.75rem;
+            margin-top: var(--space-1);
             display: none;
         }
+
         .consent-group {
             display: flex;
             align-items: flex-start;
-            margin-bottom: 24px;
+            margin-bottom: var(--space-5);
+            gap: var(--space-2);
         }
+
         .consent-group input[type="checkbox"] {
-            margin-top: 3px;
-            margin-right: 10px;
             width: 18px;
             height: 18px;
-            accent-color: #667eea;
+            margin-top: 3px;
+            accent-color: var(--color-primary);
+            flex-shrink: 0;
         }
+
         .consent-group label {
-            font-size: 13px;
-            color: #718096;
+            font-size: 0.8125rem;
+            color: var(--color-text-secondary);
             line-height: 1.5;
             cursor: pointer;
+            margin: 0;
         }
+
         .consent-group label a {
-            color: #4a5568;
-            text-decoration: underline;
+            color: var(--color-primary);
             font-weight: 600;
+            text-decoration: underline;
+            font-size: 0.8125rem;
         }
+
         .btn-submit {
             width: 100%;
-            padding: 14px 20px;
-            background: #4a5568;
+            padding: var(--space-3);
+            background: var(--color-primary);
             color: #fff;
             border: none;
-            border-radius: 10px;
-            font-size: 16px;
+            border-radius: var(--radius);
+            font-size: 0.9375rem;
             font-weight: 600;
+            font-family: inherit;
             cursor: pointer;
-            transition: background 0.2s;
+            transition: background 0.15s;
         }
-        .btn-submit:hover:not(:disabled) {
-            background: #2d3748;
-        }
-        .btn-submit:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
+
+        .btn-submit:hover:not(:disabled) { background: var(--color-primary-hover); }
+        .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+
         .btn-back {
             display: block;
-            margin-top: 16px;
+            margin-top: var(--space-5);
             text-align: center;
-            color: #4a5568;
-            text-decoration: none;
-            font-size: 14px;
+            color: var(--color-text-secondary);
+            font-size: 0.875rem;
             font-weight: 600;
         }
-        .btn-back:hover {
-            text-decoration: underline;
-        }
-        .success-msg {
-            color: #38a169;
-            font-size: 14px;
-            margin-top: 16px;
-            padding: 12px;
-            background: #f0fff4;
-            border-radius: 8px;
-            border: 1px solid #68d391;
+
+        .btn-back:hover { color: var(--color-text-primary); text-decoration: underline; }
+
+        .alert {
+            padding: var(--space-3) var(--space-4);
+            border-radius: var(--radius);
+            font-size: 0.875rem;
+            margin-bottom: var(--space-4);
             display: none;
         }
-        .error-msg {
-            color: #e53e3e;
-            font-size: 14px;
-            margin-top: 16px;
-            padding: 12px;
-            background: #fff5f5;
-            border-radius: 8px;
-            border: 1px solid #fc8181;
-            display: none;
+
+        .alert-error {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: var(--color-error);
+        }
+
+        .alert-success {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: var(--color-success);
+        }
+
+        @media (max-width: 480px) {
+            body { padding: var(--space-4); }
+            .card { padding: var(--space-5); }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="card">
-            <div class="header">
-                <h1>Регистрация</h1>
-                <p>Создайте аккаунт для доступа к парсингу Dikidi</p>
+
+    <div class="card">
+        <div class="header">
+            <h1>Регистрация</h1>
+            <p>Создайте аккаунт для доступа к парсингу Dikidi</p>
+        </div>
+
+        <div class="alert alert-error" id="errorMsg"></div>
+        <div class="alert alert-success" id="successMsg"></div>
+
+        <form id="registerForm">
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" placeholder="you@example.com" required>
+                <div class="error-text" id="emailError"></div>
             </div>
 
-            <div class="error-msg" id="errorMsg"></div>
-            <div class="success-msg" id="successMsg"></div>
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <input type="password" id="password" name="password" placeholder="••••••••" required>
+                <div class="error-text" id="passwordError"></div>
+            </div>
 
-            <form id="registerForm">
-                <div class="form-group">
-                    <label for="email">Email</label>
-                    <input type="email" id="email" name="email" placeholder="you@example.com" required>
-                    <div class="error-text" id="emailError"></div>
-                </div>
+            <div class="consent-group">
+                <input type="checkbox" id="consent" name="consent" required>
+                <label for="consent">
+                    Я согласен на обработку персональных данных в соответствии с
+                    <a href="/privacy" target="_blank">Федеральным законом № 152-ФЗ "О персональных данных"</a>
+                </label>
+            </div>
 
-                <div class="form-group">
-                    <label for="password">Пароль</label>
-                    <input type="password" id="password" name="password" placeholder="••••••••" required>
-                    <div class="error-text" id="passwordError"></div>
-                </div>
+            <button type="submit" class="btn-submit" id="submitBtn">Зарегистрироваться</button>
+        </form>
 
-                <div class="consent-group">
-                    <input type="checkbox" id="consent" name="consent" required>
-                    <label for="consent">
-                        Я согласен на обработку персональных данных в соответствии с <a href="#">Федеральным законом № 152-ФЗ "О персональных данных"</a>
-                    </label>
-                </div>
-
-                <button type="submit" class="btn-submit" id="submitBtn">Зарегистрироваться</button>
-            </form>
-
-            <a href="/" class="btn-back">← Назад на главную</a>
-        </div>
+        <a href="/login" class="btn-back">Уже есть аккаунт? Войти →</a>
     </div>
 
     <script>
@@ -193,19 +238,22 @@
         const emailError = document.getElementById('emailError');
         const passwordError = document.getElementById('passwordError');
 
+        function showAlert(el, msg) {
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+        function hideAlert(el) { el.style.display = 'none'; }
+
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            // Сброс ошибок
-            errorMsg.style.display = 'none';
-            successMsg.style.display = 'none';
-            emailError.style.display = 'none';
-            passwordError.style.display = 'none';
+            hideAlert(errorMsg); hideAlert(successMsg);
+            hideAlert(emailError); hideAlert(passwordError);
             document.getElementById('email').classList.remove('error');
             document.getElementById('password').classList.remove('error');
 
             submitBtn.disabled = true;
-            submitBtn.textContent = 'Отправка...';
+            submitBtn.textContent = 'Создание аккаунта...';
 
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
@@ -214,59 +262,42 @@
             try {
                 const response = await fetch('/api/v1/auth/register', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        email: email,
-                        password: password,
-                        personal_data_consent: consent,
-                    }),
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password, personal_data_consent: consent }),
                 });
 
                 const data = await response.json();
 
                 if (response.ok) {
-                    successMsg.textContent = 'Регистрация прошла успешно! Теперь вы можете войти.';
+                    showAlert(successMsg, 'Регистрация прошла успешно! Теперь вы можете войти.');
                     successMsg.style.display = 'block';
                     form.reset();
-                    setTimeout(() => {
-                        window.location.href = '/login';
-                    }, 1500);
+                    setTimeout(() => { window.location.href = '/login'; }, 1500);
                 } else {
-                    // Обработка ошибок валидации
                     if (data.detail) {
                         if (typeof data.detail === 'string') {
-                            errorMsg.textContent = data.detail;
+                            showAlert(errorMsg, data.detail);
                             errorMsg.style.display = 'block';
                         } else if (Array.isArray(data.detail)) {
-                            // Pydantic validation errors
                             data.detail.forEach(err => {
                                 const field = err.loc?.[err.loc.length - 1] || 'email';
                                 const msg = err.msg;
-                                if (field === 'email') {
-                                    emailError.textContent = msg;
-                                    emailError.style.display = 'block';
-                                    document.getElementById('email').classList.add('error');
-                                } else if (field === 'password') {
-                                    passwordError.textContent = msg;
-                                    passwordError.style.display = 'block';
-                                    document.getElementById('password').classList.add('error');
-                                }
+                                if (field === 'email') { document.getElementById('email').classList.add('error'); showAlert(emailError, msg); emailError.style.display = 'block'; }
+                                else if (field === 'password') { document.getElementById('password').classList.add('error'); showAlert(passwordError, msg); passwordError.style.display = 'block'; }
                             });
-                            errorMsg.textContent = 'Пожалуйста, исправьте ошибки в форме.';
+                            showAlert(errorMsg, 'Пожалуйста, исправьте ошибки в форме.');
                             errorMsg.style.display = 'block';
                         } else {
-                            errorMsg.textContent = 'Ошибка регистрации. Попробуйте позже.';
+                            showAlert(errorMsg, 'Ошибка регистрации. Попробуйте позже.');
                             errorMsg.style.display = 'block';
                         }
                     } else {
-                        errorMsg.textContent = 'Ошибка регистрации. Попробуйте позже.';
+                        showAlert(errorMsg, 'Ошибка регистрации. Попробуйте позже.');
                         errorMsg.style.display = 'block';
                     }
                 }
             } catch (err) {
-                errorMsg.textContent = 'Ошибка соединения с сервером. Попробуйте позже.';
+                showAlert(errorMsg, 'Ошибка соединения с сервером. Попробуйте позже.');
                 errorMsg.style.display = 'block';
             } finally {
                 submitBtn.disabled = false;

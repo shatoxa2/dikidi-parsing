@@ -398,6 +398,25 @@ async def get_profile_files(
     }
 
 
+@router.delete("/profiles/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_profile(
+    profile_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
+):
+    """Удалить профиль пользователя (только свой)."""
+    result = await db.execute(
+        select(Profile).where(Profile.id == profile_id, Profile.user_id == current_user.id)
+    )
+    profile = result.scalar_one_or_none()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    await db.delete(profile)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 async def _parse_user_profiles(
     db: AsyncSession,
     user_id: int,

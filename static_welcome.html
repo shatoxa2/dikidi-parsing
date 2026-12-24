@@ -3,140 +3,451 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dikidi Parser — прайс-листы в YML</title>
+    <title>Dikidi Parser — прайс-листы в YML для Яндекс и 2ГИС</title>
     <style>
+        :root {
+            --color-primary: #1e3a8a;
+            --color-primary-hover: #1e40af;
+            --color-surface: #ffffff;
+            --color-surface-secondary: #f8fafc;
+            --color-border: #e2e8f0;
+            --color-text-primary: #0f172a;
+            --color-text-secondary: #64748b;
+            --color-text-muted: #94a3b8;
+            --color-success: #059669;
+            --color-error: #dc2626;
+            --color-warning: #d97706;
+            --radius: 8px;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            --space-1: 0.25rem;
+            --space-2: 0.5rem;
+            --space-3: 0.75rem;
+            --space-4: 1rem;
+            --space-5: 1.25rem;
+            --space-6: 1.5rem;
+            --space-8: 2rem;
+            --space-12: 3rem;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
         * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: var(--font-sans);
+            color: var(--color-text-primary);
+            background: var(--color-surface-secondary);
+            line-height: 1.5;
             min-height: 100vh;
-            color: #333;
-            line-height: 1.6;
+        }
+
+        a { color: var(--color-primary); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        /* Header */
+        .header {
+            background: var(--color-surface);
+            border-bottom: 1px solid var(--color-border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-inner {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: var(--space-4) var(--space-6);
             display: flex;
             align-items: center;
-            justify-content: center;
+            justify-content: space-between;
+            gap: var(--space-4);
         }
-        .container {
-            max-width: 420px;
-            width: 90%;
-        }
-        .card {
-            background: rgba(255, 255, 255, 0.95);
-            border-radius: 16px;
-            padding: 40px 32px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-        }
-        h1 {
-            color: #4a5568;
-            font-size: 26px;
-            text-align: center;
-            margin-bottom: 8px;
-        }
-        p.subtitle {
-            color: #718096;
-            font-size: 15px;
-            text-align: center;
-            margin-bottom: 32px;
-        }
-        .feature {
-            display: flex;
-            align-items: flex-start;
-            margin-bottom: 16px;
-            font-size: 14px;
-            color: #4a5568;
-        }
-        .feature-icon {
-            width: 32px;
-            height: 32px;
-            background: #e2e8f0;
-            border-radius: 8px;
+
+        .brand {
             display: flex;
             align-items: center;
-            justify-content: center;
-            margin-right: 12px;
-            flex-shrink: 0;
-            font-size: 16px;
+            gap: var(--space-3);
+            font-weight: 700;
+            font-size: 1.125rem;
+            color: var(--color-text-primary);
+            text-decoration: none;
         }
-        .btn-group {
+
+        .brand mark {
+            background: transparent;
+            color: var(--color-primary);
+            padding: 0;
+        }
+
+        .nav-actions {
             display: flex;
-            gap: 12px;
-            margin-top: 32px;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--space-2);
+            padding: var(--space-3) var(--space-5);
+            border-radius: var(--radius);
+            border: 1px solid transparent;
+            font-size: 0.875rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, transform 0.1s;
+            text-decoration: none;
+        }
+
+        .btn:active { transform: scale(0.98); }
+
+        .btn-primary {
+            background: var(--color-primary);
+            color: #fff;
+            border-color: var(--color-primary);
+        }
+
+        .btn-primary:hover { background: var(--color-primary-hover); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--color-text-primary);
+            border-color: var(--color-border);
+        }
+
+        .btn-outline:hover { background: var(--color-surface-secondary); }
+
+        .btn-sm { padding: var(--space-2) var(--space-4); font-size: 0.8125rem; }
+
+        /* Hero */
+        .hero {
+            padding: var(--space-16) var(--space-6) var(--space-12);
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .hero-inner {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-12);
+            align-items: center;
+        }
+
+        @media (max-width: 768px) {
+            .hero-inner { grid-template-columns: 1fr; gap: var(--space-8); text-align: center; }
+        }
+
+        .hero-content h1 {
+            font-size: 2.25rem;
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            margin-bottom: var(--space-4);
+        }
+
+        .hero-content p {
+            font-size: 1.125rem;
+            color: var(--color-text-secondary);
+            margin-bottom: var(--space-6);
+            max-width: 480px;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: var(--space-3);
             flex-wrap: wrap;
         }
-        .btn {
-            flex: 1;
-            min-width: 160px;
-            padding: 14px 20px;
-            border: none;
-            border-radius: 10px;
-            font-size: 15px;
+
+        @media (max-width: 768px) {
+            .hero-actions { justify-content: center; }
+        }
+
+        .hero-visual {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            padding: var(--space-8);
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-4);
+        }
+
+        @media (max-width: 768px) {
+            .hero-visual { order: -1; }
+        }
+
+        .preview-row {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+            padding: var(--space-3);
+            background: var(--color-surface-secondary);
+            border-radius: 6px;
+            font-size: 0.875rem;
+        }
+
+        .preview-row img {
+            width: 40px;
+            height: 40px;
+            border-radius: 6px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .preview-label {
+            color: var(--color-text-secondary);
+            font-weight: 500;
+        }
+
+        /* Sections */
+        .section {
+            padding: var(--space-12) var(--space-6);
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: var(--space-4);
+            text-align: center;
+        }
+
+        .section-subtitle {
+            text-align: center;
+            color: var(--color-text-secondary);
+            margin-bottom: var(--space-10);
+            font-size: 1rem;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: var(--space-6);
+        }
+
+        @media (max-width: 768px) {
+            .feature-grid { grid-template-columns: 1fr; }
+        }
+
+        .feature-card {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            padding: var(--space-6);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .feature-card h3 {
+            font-size: 1rem;
             font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-block;
-            text-align: center;
-            transition: transform 0.1s, opacity 0.1s;
+            margin-bottom: var(--space-2);
         }
-        .btn:active { transform: scale(0.98); }
-        .btn-primary {
-            background: #4a5568;
-            color: #fff;
+
+        .feature-card p {
+            font-size: 0.875rem;
+            color: var(--color-text-secondary);
+            line-height: 1.6;
         }
-        .btn-primary:hover { background: #2d3748; }
-        .btn-secondary {
-            background: #e2e8f0;
-            color: #4a5568;
+
+        .footer {
+            border-top: 1px solid var(--color-border);
+            padding: var(--space-8) var(--space-6);
+            max-width: 1000px;
+            margin: 0 auto;
+            color: var(--color-text-muted);
+            font-size: 0.875rem;
         }
-        .btn-secondary:hover { background: #cbd5e0; }
-        .api-docs {
-            margin-top: 28px;
-            padding-top: 20px;
-            border-top: 1px solid #e2e8f0;
-            font-size: 12px;
-            color: #a0aec0;
-            text-align: center;
+
+        .footer-inner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: var(--space-4);
         }
-        .api-docs a {
-            color: #4a5568;
-            text-decoration: underline;
+
+        /* Auth state on welcome */
+        .auth-banner {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            padding: var(--space-4) var(--space-6);
+            margin: 0 auto var(--space-8);
+            max-width: 1000px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-4);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .auth-banner .welcome-text {
+            font-size: 0.9375rem;
+            color: var(--color-text-secondary);
+        }
+
+        .auth-banner .welcome-text strong { color: var(--color-text-primary); }
+
+        /* Toast container */
+        #toast-container {
+            position: fixed;
+            top: var(--space-4);
+            right: var(--space-4);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-2);
+            pointer-events: none;
+        }
+
+        .toast {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-left: 4px solid var(--color-primary);
+            border-radius: var(--radius);
+            padding: var(--space-3) var(--space-4);
+            box-shadow: var(--shadow-lg);
+            font-size: 0.875rem;
+            color: var(--color-text-primary);
+            pointer-events: auto;
+            animation: slideIn 0.2s ease-out;
+        }
+
+        .toast.success { border-left-color: var(--color-success); }
+        .toast.error { border-left-color: var(--color-error); }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="card">
-            <h1>📋 Dikidi Parser</h1>
-            <p class="subtitle">Автоматический парсинг услуг с Dikidi.ru и генерация YML-файлов для Яндекс и 2ГИС</p>
 
-            <div class="feature">
-                <div class="feature-icon">🔐</div>
-                <div>Регистрация с согласием на обработку персональных данных (152-ФЗ)</div>
+    <header class="header">
+        <div class="header-inner">
+            <a href="/" class="brand">
+                <mark>Dikidi</mark> Parser
+            </a>
+            <nav class="nav-actions" id="navActions">
+                <a href="/login" class="btn btn-outline btn-sm">Войти</a>
+                <a href="/register" class="btn btn-primary btn-sm">Регистрация</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="hero-inner">
+            <div class="hero-content">
+                <h1>Парсинг услуг с Dikidi.ru<br>в YML для Яндекс и 2ГИС</h1>
+                <p>Автоматически собираем каталог услуг, цены, описания и прямые ссылки. Генерируем YML- и XLSX-выгрузки, которые принимают Яндекс Карты и 2ГИС.</p>
+                <div class="hero-actions">
+                    <a href="/register" class="btn btn-primary">Начать бесплатно</a>
+                    <a href="/login" class="btn btn-outline">Уже есть аккаунт</a>
+                </div>
             </div>
-
-            <div class="feature">
-                <div class="feature-icon">🏪</div>
-                <div>Ваши профили — изоляция между пользователями</div>
-            </div>
-
-            <div class="feature">
-                <div class="feature-icon">🔄</div>
-                <div>Парсинг по кнопке или автоматически раз в 6 часов</div>
-            </div>
-
-            <div class="feature">
-                <div class="feature-icon">📄</div>
-                <div>YML-выгрузка для Яндекс и 2ГИС</div>
-            </div>
-
-            <div class="btn-group">
-                <a href="/register" class="btn btn-primary">Регистрация</a>
-                <a href="/login" class="btn btn-secondary">Вход</a>
-            </div>
-
-            <div class="api-docs">
-                <p>API документация: <a href="/docs">/docs</a></p>
+            <div class="hero-visual">
+                <div class="preview-row">
+                    <img src="https://via.placeholder.com/40x40/1e3a8a/ffffff?text=D" alt="Dikidi">
+                    <div>
+                        <div class="preview-label">Dikidi.ru</div>
+                        <div style="color:var(--color-text-primary); font-weight:600;">Публичная страница профиля</div>
+                    </div>
+                </div>
+                <div class="preview-row">
+                    <img src="https://via.placeholder.com/40x40/059669/ffffff?text=Y" alt="YML">
+                    <div>
+                        <div class="preview-label">YML / XLSX</div>
+                        <div style="color:var(--color-text-primary); font-weight:600;">Файл выгрузки со ссылками на услуги</div>
+                    </div>
+                </div>
+                <div class="preview-row">
+                    <img src="https://via.placeholder.com/40x40/d97706/ffffff?text=2G" alt="2GIS">
+                    <div>
+                        <div class="preview-label">Яндекс / 2ГИС</div>
+                        <div style="color:var(--color-text-primary); font-weight:600;">Прямые ссылки на каждую услугу</div>
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
+    </section>
+
+    <section class="section">
+        <div class="section-title">Как это работает</div>
+        <div class="section-subtitle">Три шага от ссылки на профиле до готового прайс-листа</div>
+        <div class="feature-grid">
+            <div class="feature-card">
+                <h3>1. Добавьте профиль</h3>
+                <p>Укажите ID профиля на Dikidi.ru. Сервис привяжет его к вашему аккаунту — доступ только вам.</p>
+            </div>
+            <div class="feature-card">
+                <h3>2. Запустите парсинг</h3>
+                <p>Нажмите кнопку «Спарсить». Сервис соберет услуги, цены, описания и прямые ссылки. Если парсинг уже идёт — запрос встанет в очередь.</p>
+            </div>
+            <div class="feature-card">
+                <h3>3. Скачайте YML / XLSX</h3>
+                <p>Готовый файл с прямыми ссылками на услуги готов к загрузке и отправке в Яндекс Карты и 2ГИС.</p>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="footer-inner">
+            <div>© Dikidi Parser. Публичные данные Dikidi.ru.</div>
+            <div>
+                <a href="/docs" style="margin-right: var(--space-4);">API документация</a>
+                <a href="/">Главная</a>
+            </div>
+        </div>
+    </footer>
+
+    <div id="toast-container"></div>
+
+    <script>
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type || 'info'}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Check auth state
+        const token = localStorage.getItem('access_token');
+        const navActions = document.getElementById('navActions');
+        if (token) {
+            try {
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                navActions.innerHTML = `
+                    <span style="font-size:0.875rem; color:var(--color-text-secondary);">Вход как ${payload.sub}</span>
+                    <a href="/profiles" class="btn btn-primary btn-sm">Мои профили</a>
+                    <button class="btn btn-outline btn-sm" onclick="logout()">Выйти</button>
+                `;
+            } catch (e) {
+                // token invalid, show default
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            location.reload();
+        }
+    </script>
 </body>
 </html>

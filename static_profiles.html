@@ -5,631 +5,1047 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Мои профили — Dikidi Parser</title>
     <style>
+        :root {
+            --color-primary: #1e3a8a;
+            --color-primary-hover: #1e40af;
+            --color-surface: #ffffff;
+            --color-surface-secondary: #f8fafc;
+            --color-border: #e2e8f0;
+            --color-text-primary: #0f172a;
+            --color-text-secondary: #64748b;
+            --color-text-muted: #94a3b8;
+            --color-success: #059669;
+            --color-error: #dc2626;
+            --color-warning: #d97706;
+            --color-bg-queued: #fef3c7;
+            --color-bg-active: #dbeafe;
+            --color-bg-completed: #dcfce7;
+            --radius: 8px;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            --space-2: 0.5rem;
+            --space-3: 0.75rem;
+            --space-4: 1rem;
+            --space-5: 1.25rem;
+            --space-6: 1.5rem;
+            --space-8: 2rem;
+            --space-10: 2.5rem;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
         * { box-sizing: border-box; margin: 0; padding: 0; }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: var(--font-sans);
+            color: var(--color-text-primary);
+            background: var(--color-surface-secondary);
+            line-height: 1.5;
             min-height: 100vh;
-            color: #333;
-            line-height: 1.6;
         }
-        .container {
-            max-width: 800px;
-            width: 92%;
-            margin: 0 auto;
-            padding: 20px 0;
-        }
+
+        a { color: var(--color-primary); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        /* Header */
         .header {
+            background: var(--color-surface);
+            border-bottom: 1px solid var(--color-border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: var(--space-4) var(--space-6);
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            margin-bottom: 24px;
-            padding: 0 20px;
+            justify-content: space-between;
+            gap: var(--space-4);
         }
-        .header h1 {
-            color: #fff;
-            font-size: 24px;
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+            font-weight: 700;
+            font-size: 1.125rem;
+            color: var(--color-text-primary);
+            text-decoration: none;
         }
+
+        .brand mark { background: transparent; color: var(--color-primary); padding: 0; }
+
+        .user-area {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
         .user-info {
-            color: #e2e8f0;
-            font-size: 14px;
-            background: rgba(255,255,255,0.15);
-            padding: 8px 16px;
+            font-size: 0.875rem;
+            color: var(--color-text-secondary);
+            background: var(--color-surface-secondary);
+            padding: var(--space-2) var(--space-4);
             border-radius: 20px;
+            border: 1px solid var(--color-border);
         }
-        .logout-btn {
-            background: rgba(255,255,255,0.2);
-            color: #fff;
-            border: none;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 14px;
-            cursor: pointer;
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
         }
-        .logout-btn:hover {
-            background: rgba(255,255,255,0.3);
+
+        /* Toolbar */
+        .toolbar {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: var(--space-6) var(--space-6) var(--space-4);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-4);
         }
-        .card {
-            background: rgba(255, 255, 255, 0.95);
-            border-radius: 16px;
-            padding: 32px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-            margin-bottom: 24px;
+
+        .toolbar-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: var(--space-3);
         }
-        .card-title {
-            font-size: 18px;
-            color: #2d3748;
-            margin-bottom: 20px;
-            font-weight: 600;
+
+        .search-box {
+            position: relative;
+            flex: 1;
+            min-width: 260px;
         }
-        .form-group {
-            margin-bottom: 16px;
-        }
-        .form-group label {
-            display: block;
-            font-size: 14px;
-            color: #4a5568;
-            font-weight: 600;
-            margin-bottom: 6px;
-        }
-        .form-group input {
+
+        .search-box input {
             width: 100%;
-            padding: 12px 14px;
-            border: 2px solid #e2e8f0;
-            border-radius: 10px;
-            font-size: 15px;
+            padding: var(--space-3) var(--space-4);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            font-size: 0.9375rem;
             font-family: inherit;
             outline: none;
+            background: var(--color-surface);
         }
-        .form-group input:focus {
-            border-color: #667eea;
-        }
+
+        .search-box input:focus { border-color: var(--color-primary); }
+
         .btn {
-            padding: 12px 20px;
-            border: none;
-            border-radius: 10px;
-            font-size: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--space-2);
+            padding: var(--space-3) var(--space-5);
+            border-radius: var(--radius);
+            border: 1px solid transparent;
+            font-size: 0.875rem;
             font-weight: 600;
+            font-family: inherit;
             cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, transform 0.1s;
             text-decoration: none;
-            display: inline-block;
-            text-align: center;
-            transition: transform 0.1s, opacity 0.1s;
-            margin-right: 10px;
-            margin-bottom: 10px;
         }
+
         .btn:active { transform: scale(0.98); }
-        .btn-primary {
-            background: #4a5568;
-            color: #fff;
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .btn-primary { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
+        .btn-primary:hover { background: var(--color-primary-hover); }
+        .btn-outline { background: transparent; color: var(--color-text-primary); border-color: var(--color-border); }
+        .btn-outline:hover { background: var(--color-surface-secondary); }
+        .btn-sm { padding: var(--space-2) var(--space-4); font-size: 0.8125rem; }
+        .btn-danger { background: var(--color-error); color: #fff; border-color: var(--color-error); }
+        .btn-danger:hover { background: #b91c1c; }
+        .btn-success { background: var(--color-success); color: #fff; border-color: var(--color-success); }
+        .btn-success:hover { background: #047857; }
+
+        /* Queue status banner */
+        .queue-banner {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+            padding: var(--space-3) var(--space-4);
+            background: var(--color-bg-queued);
+            border: 1px solid #fcd34d;
+            border-radius: var(--radius);
+            font-size: 0.875rem;
+            color: #92400e;
         }
-        .btn-primary:hover { background: #2d3748; }
-        .btn-secondary {
-            background: #e2e8f0;
-            color: #4a5568;
+
+        .queue-banner.hidden { display: none; }
+        .queue-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--color-warning);
+            animation: pulse 2s infinite;
         }
-        .btn-secondary:hover { background: #cbd5e0; }
-        .btn-success {
-            background: #38a169;
-            color: #fff;
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* Main content */
+        .main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 var(--space-6) var(--space-10);
         }
-        .btn-success:hover { background: #2f855a; }
-        .btn-warning {
-            background: #d69e2e;
-            color: #fff;
+
+        /* Cards */
+        .card {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
         }
-        .btn-warning:hover { background: #b7791f; }
-        .btn-copy {
-            background: #edf2f7;
-            color: #4a5568;
-            border: 1px solid #cbd5e0;
-            border-radius: 6px;
-            width: 26px;
-            height: 26px;
-            font-size: 14px;
-            cursor: pointer;
+
+        .add-profile-card {
+            margin-bottom: var(--space-6);
+        }
+
+        .card-header {
+            padding: var(--space-5) var(--space-6);
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-4);
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--color-text-primary);
+        }
+
+        .card-body { padding: var(--space-6); }
+
+        .form-row {
+            display: flex;
+            gap: var(--space-3);
+            flex-wrap: wrap;
+        }
+
+        .form-group {
+            margin-bottom: var(--space-4);
+            flex: 1;
+            min-width: 140px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--color-text-primary);
+            margin-bottom: var(--space-2);
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: var(--space-3);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            font-size: 0.9375rem;
+            font-family: inherit;
+            outline: none;
+            background: var(--color-surface);
+        }
+
+        .form-group input:focus { border-color: var(--color-primary); }
+
+        .alert {
+            padding: var(--space-3) var(--space-4);
+            border-radius: var(--radius);
+            font-size: 0.875rem;
+            margin-bottom: var(--space-4);
+            display: none;
+        }
+
+        .alert-error { background: #fef2f2; border: 1px solid #fecaca; color: var(--color-error); }
+        .alert-success { background: #f0fdf4; border: 1px solid #bbf7d0; color: var(--color-success); }
+
+        /* Profile list */
+        .profile-list { display: flex; flex-direction: column; gap: var(--space-4); }
+
+        .empty-state {
+            text-align: center;
+            padding: var(--space-12) var(--space-4);
+            color: var(--color-text-secondary);
+        }
+
+        .empty-state h3 {
+            color: var(--color-text-primary);
+            margin-bottom: var(--space-2);
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .profile-item {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-4);
+            overflow: hidden;
+            transition: border-color 0.15s;
+        }
+
+        .profile-item.parsing { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
+
+        .profile-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-4);
+            padding: var(--space-5) var(--space-6);
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        .profile-identity {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+            flex: 1;
+            min-width: 0;
+        }
+
+        .profile-name {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--color-text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .profile-id {
+            font-size: 0.75rem;
+            color: var(--color-text-muted);
+            background: var(--color-surface-secondary);
+            padding: var(--space-1) var(--space-3);
+            border-radius: 20px;
+            white-space: nowrap;
+        }
+
+        .profile-url {
+            font-size: 0.8125rem;
+            color: var(--color-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 200px;
+        }
+
+        .profile-meta {
+            display: flex;
+            gap: var(--space-5);
+            font-size: 0.8125rem;
+            color: var(--color-text-secondary);
+            flex-wrap: wrap;
+        }
+
+        .meta-item { display: flex; align-items: center; gap: var(--space-1); }
+
+        .status-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: var(--space-1) var(--space-3);
+            border-radius: 20px;
+            white-space: nowrap;
+        }
+
+        .status-active { background: var(--color-bg-active); color: #1e40af; }
+        .status-queued { background: var(--color-bg-queued); color: #92400e; }
+        .status-completed { background: var(--color-bg-completed); color: #166534; }
+        .status-error { background: #fef2f2; color: var(--color-error); }
+
+        /* Actions */
+        .profile-actions {
+            padding: var(--space-5) var(--space-6);
+            border-top: 1px solid var(--color-border);
+            display: flex;
+            gap: var(--space-3);
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .file-links {
+            display: flex;
+            gap: var(--space-2);
+            flex-wrap: wrap;
+        }
+
+        .file-link {
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+            font-size: 0.8125rem;
+            color: var(--color-text-secondary);
+            border: 1px solid var(--color-border);
+            background: var(--color-surface-secondary);
+            border-radius: var(--radius);
+            padding: var(--space-2) var(--space-3);
+        }
+
+        .file-link a {
+            color: var(--color-primary);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+        }
+
+        .file-link .btn-copy {
+            width: 24px; height: 24px;
+            padding: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 0;
-        }
-        .btn-copy:hover { background: #e2e8f0; }
-        .btn-copy:active { transform: scale(0.95); }
-        .btn-danger {
-            background: #e53e3e;
-            color: #fff;
-        }
-        .btn-danger:hover { background: #c53030; }
-        .btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-        .profile-list {
-            margin-top: 20px;
-        }
-        .profile-item {
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 16px;
             background: #fff;
+            border: 1px solid var(--color-border);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            line-height: 1;
         }
-        .profile-header {
+
+        .file-link .btn-copy:hover { background: var(--color-surface-secondary); }
+
+        /* Loading overlay per profile */
+        .profile-loading {
+            position: absolute;
+            inset: 0;
+            background: rgb(255 255 255 / 0.85);
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            margin-bottom: 12px;
+            justify-content: center;
+            flex-direction: column;
+            gap: var(--space-2);
+            z-index: 10;
+            border-radius: var(--radius);
         }
-        .profile-name {
-            font-size: 18px;
-            font-weight: 600;
-            color: #2d3748;
+
+        .profile-item.parsing { position: relative; }
+
+        .spinner {
+            width: 24px; height: 24px;
+            border: 2px solid var(--color-border);
+            border-top-color: var(--color-primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
         }
-        .profile-id {
-            font-size: 13px;
-            color: #718096;
-            background: #f7fafc;
-            padding: 4px 10px;
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgb(0 0 0 / 0.4);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: var(--space-4);
+        }
+
+        .modal-overlay.open { display: flex; }
+
+        .modal {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-lg);
+            width: 100%;
+            max-width: 700px;
+            max-height: 85vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            padding: var(--space-5) var(--space-6);
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--color-text-primary);
+        }
+
+        .modal-body {
+            padding: var(--space-6);
+            overflow-y: auto;
+            max-height: 60vh;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.25rem;
+            color: var(--color-text-muted);
+            cursor: pointer;
+            line-height: 1;
+            padding: var(--space-1);
+        }
+
+        .modal-close:hover { color: var(--color-text-primary); }
+
+        /* Service list in modal */
+        .service-list { display: flex; flex-direction: column; gap: var(--space-3); }
+
+        .service-item {
+            display: flex;
+            gap: var(--space-3);
+            padding: var(--space-3);
+            background: var(--color-surface-secondary);
             border-radius: 6px;
         }
-        .profile-url {
-            font-size: 13px;
-            color: #4a5568;
-            word-break: break-all;
-            margin-bottom: 12px;
+
+        .service-item img {
+            width: 48px; height: 48px;
+            border-radius: 6px;
+            object-fit: cover;
+            flex-shrink: 0;
         }
-        .profile-meta {
-            display: flex;
-            gap: 16px;
-            font-size: 13px;
-            color: #718096;
-            margin-bottom: 12px;
+
+        .service-info { flex: 1; min-width: 0; }
+
+        .service-name {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--color-text-primary);
+            display: block;
+            margin-bottom: var(--space-1);
         }
-        .actions {
+
+        .service-name a { color: var(--color-primary); text-decoration: none; font-weight: 600; }
+        .service-name a:hover { text-decoration: underline; }
+
+        .service-meta {
+            font-size: 0.75rem;
+            color: var(--color-text-secondary);
             display: flex;
-            gap: 10px;
+            gap: var(--space-2);
             flex-wrap: wrap;
         }
-        .empty-state {
-            text-align: center;
-            padding: 48px 24px;
-            color: #718096;
+
+        .service-desc {
+            font-size: 0.75rem;
+            color: var(--color-text-muted);
+            margin-top: var(--space-1);
+            line-height: 1.4;
         }
-        .empty-state h3 {
-            color: #4a5568;
-            margin-bottom: 12px;
+
+        /* Toast */
+        #toast-container {
+            position: fixed;
+            top: var(--space-4);
+            right: var(--space-4);
+            z-index: 1001;
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-2);
+            pointer-events: none;
         }
-        .error-msg {
-            color: #e53e3e;
-            font-size: 14px;
-            padding: 12px;
-            background: #fff5f5;
-            border-radius: 8px;
-            border: 1px solid #fc8181;
-            margin-bottom: 16px;
-            display: none;
+
+        .toast {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-left: 4px solid var(--color-primary);
+            border-radius: var(--radius);
+            padding: var(--space-3) var(--space-4);
+            box-shadow: var(--shadow-lg);
+            font-size: 0.875rem;
+            color: var(--color-text-primary);
+            pointer-events: auto;
+            min-width: 280px;
+            animation: slideIn 0.2s ease-out;
         }
-        .success-msg {
-            color: #38a169;
-            font-size: 14px;
-            padding: 12px;
-            background: #f0fff4;
-            border-radius: 8px;
-            border: 1px solid #68d391;
-            margin-bottom: 16px;
-            display: none;
+
+        .toast.success { border-left-color: var(--color-success); }
+        .toast.error { border-left-color: var(--color-error); }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
         }
-        .loading {
-            text-align: center;
-            padding: 24px;
-            color: #718096;
-            display: none;
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: var(--space-2);
+            margin-top: var(--space-6);
         }
-        .services-count {
-            font-size: 13px;
-            color: #38a169;
-            font-weight: 600;
+
+        .pagination a, .pagination button {
+            padding: var(--space-2) var(--space-4);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            background: var(--color-surface);
+            color: var(--color-text-primary);
+            font-size: 0.875rem;
+            cursor: pointer;
+        }
+
+        .pagination a:hover { background: var(--color-surface-secondary); border-color: var(--color-primary); color: var(--color-primary); }
+        .pagination .active { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
+
+        @media (max-width: 768px) {
+            .main { padding: 0 var(--space-4) var(--space-8); }
+            .profile-top { flex-direction: column; align-items: flex-start; gap: var(--space-4); }
+            .profile-actions { flex-direction: column; align-items: flex-start; gap: var(--space-3); width: 100%; }
+            .file-links { width: 100%; }
+            .toolbar-top { flex-direction: column; align-items: stretch; }
+            .header-inner { padding: var(--space-3) var(--space-4); }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>📋 Мои профили</h1>
-            <div>
-                <span class="user-info" id="userInfo">Загрузка...</span>
-                <button class="logout-btn" onclick="logout()">Выйти</button>
+
+    <header class="header">
+        <div class="header-inner">
+            <a href="/" class="brand">
+                <mark>Dikidi</mark> Parser
+            </a>
+            <div class="user-area">
+                <span class="user-info" id="userInfo">Загрузка…</span>
+                <button class="btn btn-outline btn-sm" onclick="logout()">Выйти</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="toolbar">
+        <div class="toolbar-top">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Поиск по профилям…" onkeyup="renderProfiles()">
+            </div>
+            <button class="btn btn-primary" onclick="openAddForm()">+ Добавить профиль</button>
+        </div>
+
+        <div class="queue-banner hidden" id="queueBanner">
+            <div class="queue-dot"></div>
+            <span id="queueText">Парсинг выполняется в очереди…</span>
+        </div>
+
+        <div class="alert alert-error" id="errorMsg"></div>
+        <div class="alert alert-success" id="successMsg"></div>
+
+        <div class="card add-profile-card">
+            <div class="card-header">
+                <span class="card-title">Добавить профиль Dikidi</span>
+            </div>
+            <div class="card-body">
+                <form id="addProfileForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="dikidiId">ID профиля на Dikidi</label>
+                            <input type="number" id="dikidiId" name="dikidiId" placeholder="например, 2194094" required>
+                        </div>
+                        <div class="form-group" style="min-width: 240px;">
+                            <label for="dikidiUrl">Ссылка на профиль (опционально)</label>
+                            <input type="url" id="dikidiUrl" name="dikidiUrl" placeholder="https://dikidi.ru/2194094">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="addBtn">Добавить профиль</button>
+                </form>
             </div>
         </div>
 
-        <div class="card">
-            <div class="card-title">Добавить профиль Dikidi</div>
-            <div class="error-msg" id="errorMsg"></div>
-            <div class="success-msg" id="successMsg"></div>
-            <form id="addProfileForm">
-                <div class="form-group">
-                    <label for="dikidiId">ID профиля на Dikidi (число)</label>
-                    <input type="number" id="dikidiId" name="dikidiId" placeholder="например, 2194094" required>
-                </div>
-                <div class="form-group">
-                    <label for="dikidiUrl">Ссылка на профиль (опционально)</label>
-                    <input type="url" id="dikidiUrl" name="dikidiUrl" placeholder="https://dikidi.ru/2194094">
-                </div>
-                <button type="submit" class="btn btn-primary" id="addBtn">Добавить профиль</button>
-            </form>
-        </div>
-
-        <div class="card">
-            <div class="card-title">Ваши профили</div>
-            <div class="loading" id="loading">Загрузка профилей...</div>
-            <div class="error-msg" id="listError"></div>
-            <div class="profile-list" id="profileList">
-                <!-- Профили будут вставлены здесь через JS -->
+        <div class="card" id="listCard" style="display:none;">
+            <div class="card-header">
+                <span class="card-title">Ваши профили <span id="listCount" style="font-weight:400; font-size:0.875rem; color:var(--color-text-secondary);"></span></span>
+            </div>
+            <div class="card-body">
+                <div class="profile-list" id="profileList"></div>
+                <div class="pagination" id="pagination"></div>
             </div>
         </div>
     </div>
 
+    <!-- Modal: service preview -->
+    <div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this) closeModal()">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title" id="modalTitle">Услуги</span>
+                <button class="modal-close" onclick="closeModal()">×</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
     <script>
         const API_BASE = '/api/v1';
         const token = localStorage.getItem('access_token');
+        let allProfiles = [];
+        let currentPage = 1;
+        const pageSize = 10;
 
-        if (!token) {
-            window.location.href = '/login';
-        }
+        if (!token) { window.location.href = '/login'; }
 
+        // --- Auth ---
         async function loadUserInfo() {
-            // Просто показываем email из токена (декодируем payload без проверки подписи)
             try {
-                const payload = JSON.parse(atob(token.split('.')[1]));
-                document.getElementById('userInfo').textContent = payload.sub || 'Пользователь';
+                const resp = await fetch(`${API_BASE}/profiles`, { headers: { 'Authorization': `Bearer ${token}` } });
+                if (resp.status === 401) { logout(); return; }
+                // profiles endpoint doesn't return user email, decode from JWT as fallback
+                try {
+                    const payload = JSON.parse(atob(token.split('.')[1]));
+                    document.getElementById('userInfo').textContent = payload.sub || 'Пользователь';
+                } catch (e) {
+                    document.getElementById('userInfo').textContent = 'Пользователь';
+                }
             } catch (e) {
                 document.getElementById('userInfo').textContent = 'Пользователь';
             }
         }
 
+        function logout() { localStorage.removeItem('access_token'); window.location.href = '/login'; }
+
+        // --- Toasts ---
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toastContainer') || document.getElementById('toast-container');
+            const t = document.createElement('div');
+            t.className = `toast ${type}`;
+            t.textContent = msg;
+            container.appendChild(t);
+            setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 4000);
+        }
+
+        function showAlert(el, msg) { el.textContent = msg; el.style.display = 'block'; }
+        function hideAlert(el) { el.style.display = 'none'; }
+
+        // --- Profiles ---
         async function loadProfiles() {
-            const loading = document.getElementById('loading');
-            const list = document.getElementById('profileList');
-            const error = document.getElementById('listError');
-
-            loading.style.display = 'block';
-            list.innerHTML = '';
-            error.style.display = 'none';
-
+            hideAlert(document.getElementById('errorMsg'));
             try {
-                const response = await fetch(`${API_BASE}/profiles`, {
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                    },
+                const resp = await fetch(`${API_BASE}/profiles`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
                 });
+                if (resp.status === 401) { logout(); return; }
+                allProfiles = await resp.json();
+                document.getElementById('listCard').style.display = 'block';
+                document.getElementById('listCount').textContent = `(${allProfiles.length})`;
+                renderProfiles();
+                checkQueueStatus();
+            } catch (e) {
+                showAlert(document.getElementById('errorMsg'), 'Ошибка загрузки профилей.');
+                document.getElementById('errorMsg').style.display = 'block';
+            }
+        }
 
-                if (response.status === 401) {
-                    localStorage.removeItem('access_token');
-                    window.location.href = '/login';
-                    return;
-                }
+        function renderProfiles() {
+            const list = document.getElementById('profileList');
+            const q = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = allProfiles.filter(p =>
+                (p.company_name || '').toLowerCase().includes(q) ||
+                String(p.dikidi_id).includes(q) ||
+                (p.dikidi_url || '').toLowerCase().includes(q)
+            );
 
-                const profiles = await response.json();
-                loading.style.display = 'none';
+            const start = (currentPage - 1) * pageSize;
+            const page = filtered.slice(start, start + pageSize);
 
-                if (profiles.length === 0) {
-                    list.innerHTML = `
-                        <div class="empty-state">
-                            <h3>У вас пока нет профилей</h3>
-                            <p>Добавьте первый профиль Dikidi выше</p>
+            list.innerHTML = '';
+
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <h3>Профилей не найдено</h3>
+                        <p>Попробуйте другой запрос в поиске или добавьте первый профиль.</p>
+                    </div>`;
+                document.getElementById('pagination').innerHTML = '';
+                return;
+            }
+
+            for (const p of filtered) {
+                const item = document.createElement('div');
+                item.className = 'profile-item' + (p._parsing ? ' parsing' : '');
+                item.id = `profile-${p.id}`;
+
+                const servicesCount = p.services_count ?? 0;
+                const statusBadge = p._parsing
+                    ? '<span class="status-badge status-active">В очереди на парсинг</span>'
+                    : servicesCount > 0
+                        ? '<span class="status-badge status-completed">Спарсено</span>'
+                        : '<span class="status-badge status-error">Не спарсено</span>';
+
+                item.innerHTML = `
+                    <div class="profile-top">
+                        <div class="profile-identity">
+                            <div>
+                                <div class="profile-name">${escapeHtml(p.company_name || 'Неизвестно')}</div>
+                                <div class="profile-id">ID: ${p.dikidi_id}</div>
+                            </div>
                         </div>
-                    `;
-                    return;
-                }
+                        <div style="text-align:right;">
+                            <div class="profile-url">${escapeHtml(p.dikidi_url)}</div>
+                            <div class="profile-meta">
+                                <span class="meta-item">📅 ${formatDate(p.created_at)}</span>
+                                <span class="meta-item">📊 ${servicesCount} услуг</span>
+                                ${p.last_parsed_at ? `<span class="meta-item">🔄 ${formatDate(p.last_parsed_at)}</span>` : ''}
+                            </div>
+                            ${statusBadge}
+                        </div>
+                    </div>
+                    <div class="profile-actions">
+                        <button class="btn btn-warning btn-sm" onclick="parseProfile(${p.id})" id="parseBtn-${p.id}">
+                            ${p._parsing ? 'В очереди…' : (p.last_parsed_at ? 'Перепарсить' : 'Спарсить')}
+                        </button>
+                        <button class="btn btn-secondary btn-sm" onclick="previewServices(${p.id})">Предпросмотр</button>
+                        <div class="file-links" id="fileLinks-${p.id}"></div>
+                        <button class="btn btn-danger btn-sm" onclick="deleteProfile(${p.id})">Удалить</button>
+                    </div>
+                    <div class="profile-loading" id="loading-${p.id}" style="display:none;">
+                        <div class="spinner"></div>
+                        <div style="font-size:0.875rem; color:var(--color-text-secondary);">Парсинг…</div>
+                    </div>
+                `;
+                list.appendChild(item);
 
-                profiles.forEach(p => {
-                    const servicesCount = p.services_count ?? 0;
-                    const item = document.createElement('div');
-                    item.className = 'profile-item';
-                    item.innerHTML = `
-                        <div class="profile-header">
-                            <div class="profile-name">${escapeHtml(p.company_name || 'Неизвестно')}</div>
-                            <div class="profile-id">ID: ${p.dikidi_id}</div>
-                        </div>
-                        <div class="profile-url">${escapeHtml(p.dikidi_url)}</div>
-                        <div class="profile-meta">
-                            <span>📅 Создан: ${formatDate(p.created_at)}</span>
-                            <span>📊 Услуг: <span class="services-count">${servicesCount}</span></span>
-                            ${p.last_parsed_at ? `<span>🔄 Обновлён: ${formatDate(p.last_parsed_at)}</span>` : ''}
-                        </div>
-                        <div class="actions">
-                            <button class="btn btn-warning" onclick="parseProfile(${p.id})" id="parseBtn-${p.id}">
-                                ${p.last_parsed_at ? 'Перепарсить' : 'Спарсить'}
-                            </button>
-                            <button class="btn btn-secondary" onclick="previewServices(${p.id})" id="previewBtn-${p.id}">
-                                Предпросмотр
-                            </button>
-                            <div class="file-links" id="fileLinks-${p.id}" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"></div>
-                        </div>
-                        <div id="servicesPreview-${p.id}" style="margin-top:12px; display:none; font-size:13px; color:#4a5568; border-top:1px solid #e2e8f0; padding-top:12px;"></div>
-                    `;
-                    list.appendChild(item);
+                loadProfileFiles(p.id);
+            }
 
-                    // Загружаем информацию о файлах профиля
-                    loadProfileFiles(p.id);
+            renderPagination(filtered.length);
+        }
+
+        function renderPagination(total) {
+            const pages = Math.ceil(total / pageSize);
+            const pag = document.getElementById('pagination');
+            pag.innerHTML = '';
+            for (let i = 1; i <= pages; i++) {
+                const b = document.createElement('button');
+                b.textContent = i;
+                b.className = i === currentPage ? 'active' : '';
+                b.onclick = () => { currentPage = i; renderProfiles(); };
+                pag.appendChild(b);
+            }
+        }
+
+        async function checkQueueStatus() {
+            try {
+                const resp = await fetch(`${API_BASE}/profiles/parse-all`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
                 });
-            } catch (err) {
-                loading.style.display = 'none';
-                error.textContent = 'Ошибка загрузки профилей. Попробуйте ещё раз.';
-                error.style.display = 'block';
+                if (resp.status === 202) {
+                    const data = await resp.json();
+                    const banner = document.getElementById('queueBanner');
+                    banner.classList.remove('hidden');
+                    document.getElementById('queueText').textContent = data.detail || 'Ваш запрос в очереди на парсинг.';
+                    showToast(data.detail || 'Парсинг поставлен в очередь. Запустится автоматически.', 'info');
+                } else if (resp.ok) {
+                    const data = await resp.json();
+                    showToast(data.message || 'Парсинг запущен.', 'success');
+                    setTimeout(loadProfiles, 2000);
+                }
+            } catch (e) {
+                // ignore - queue check is informational
             }
         }
 
         async function parseProfile(profileId) {
             const btn = document.getElementById(`parseBtn-${profileId}`);
+            const loading = document.getElementById(`loading-${profileId}`);
             btn.disabled = true;
-            btn.textContent = 'Парсинг...';
+            btn.textContent = 'В очереди…';
+            loading.style.display = 'flex';
+            document.getElementById(`profile-${profileId}`).classList.add('parsing');
 
             try {
-                const response = await fetch(`${API_BASE}/profiles/parse-all`, {
+                const resp = await fetch(`${API_BASE}/profiles/parse-all`, {
                     method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                    },
+                    headers: { 'Authorization': `Bearer ${token}` }
                 });
 
-                if (response.status === 401) {
-                    localStorage.removeItem('access_token');
-                    window.location.href = '/login';
-                    return;
-                }
+                if (resp.status === 401) { logout(); return; }
 
-                const result = await response.json();
-                if (result.results) {
-                    const profileResult = result.results.find(r => r.profile_id === profileId);
-                    if (profileResult && profileResult.status === 'ok') {
-                        alert(`Готово! Найдено ${profileResult.total_services} услуг (${profileResult.services_with_price} с ценами).`);
-                        loadProfiles();
-                    } else {
-                        alert('Ошибка парсинга: ' + (profileResult ? profileResult.error : 'неизвестная ошибка'));
-                    }
+                if (resp.status === 202) {
+                    const data = await resp.json();
+                    showToast(data.detail || 'Запрос поставлен в очередь.', 'info');
+                    document.getElementById('queueBanner').classList.remove('hidden');
+                    document.getElementById('queueText').textContent = data.detail;
+                } else if (resp.ok) {
+                    const data = await resp.json();
+                    showToast('Парсинг завершён.', 'success');
+                    setTimeout(loadProfiles, 1500);
                 } else {
-                    alert('Профили не найдены');
+                    const err = await resp.json();
+                    showToast(err.detail || 'Ошибка парсинга.', 'error');
                 }
-            } catch (err) {
-                alert('Ошибка соединения с сервером');
+            } catch (e) {
+                showToast('Ошибка соединения.', 'error');
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Перепарсить';
-            }
-        }
-
-        async function previewServices(profileId) {
-            const previewDiv = document.getElementById(`servicesPreview-${profileId}`);
-            const btn = document.getElementById(`previewBtn-${profileId}`);
-
-            if (previewDiv.style.display === 'block') {
-                previewDiv.style.display = 'none';
-                btn.textContent = 'Предпросмотр';
-                return;
-            }
-
-            btn.textContent = 'Загрузка...';
-            try {
-                const response = await fetch(`${API_BASE}/profiles/${profileId}`, {
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                    },
-                });
-
-                if (response.status === 401) {
-                    localStorage.removeItem('access_token');
-                    window.location.href = '/login';
-                    return;
-                }
-
-                const profile = await response.json();
-                const services = profile.services || [];
-
-                if (services.length === 0) {
-                    previewDiv.innerHTML = '<p style="color:#e53e3e;">Услуг не найдено. Сначала спарсьте профиль.</p>';
-                } else {
-                    const listHtml = services.map(s => `
-                        <div style="margin-bottom:6px; padding:6px; background:#f7fafc; border-radius:6px; display:flex; gap:8px; align-items:flex-start;">
-                            ${s.image_url ? `<img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.name || 'Услуга')}" style="width:48px; height:48px; object-fit:cover; border-radius:6px;">` : ''}
-                            <div style="flex:1;">
-                                <strong style="display:block;">
-                                    ${s.service_url ? `<a href="${escapeHtml(s.service_url)}" target="_blank" rel="noopener" style="color:#2563eb; text-decoration:none;">${escapeHtml(s.name || 'Без названия')}</a>` : escapeHtml(s.name || 'Без названия')}
-                                </strong>
-                                ${s.price ? ` <span style="color:#38a169;">${s.price} ₽</span>` : ''}
-                                ${s.duration_minutes ? ` <span style="color:#718096;">· ${s.duration_minutes} мин</span>` : ''}
-                                ${s.description ? `<br><small style="color:#718096; display:block; margin-top:4px;">${escapeHtml(s.description)}</small>` : ''}
-                            </div>
-                        </div>
-                    `).join('');
-                    previewDiv.innerHTML = `<p style="font-weight:600; margin-bottom:8px;">Услуги (${services.length}):</p>${listHtml}`;
-                }
-
-                previewDiv.style.display = 'block';
-                btn.textContent = 'Скрыть';
-            } catch (err) {
-                previewDiv.innerHTML = '<p style="color:#e53e3e;">Ошибка загрузки услуг.</p>';
-                previewDiv.style.display = 'block';
-                btn.textContent = 'Предпросмотр';
-            }
-        }
-
-        async function downloadYml(profileId) {
-            try {
-                const response = await fetch(`${API_BASE}/profiles/${profileId}/yml`, {
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                    },
-                });
-
-                if (response.status === 401) {
-                    localStorage.removeItem('access_token');
-                    window.location.href = '/login';
-                    return;
-                }
-
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    alert('Ошибка скачивания YML: ' + (errorData.detail || 'неизвестная ошибка'));
-                    return;
-                }
-
-                const blob = await response.blob();
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `dikidi_${profileId}.yml`;
-                document.body.appendChild(a);
-                a.click();
-                window.URL.revokeObjectURL(url);
-                document.body.removeChild(a);
-            } catch (err) {
-                alert('Ошибка соединения с сервером');
-            }
-        }
-
-        async function copyToClipboard(text) {
-            try {
-                await navigator.clipboard.writeText(text);
-                return true;
-            } catch (err) {
-                // Fallback для старых браузеров
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                ta.style.position = 'fixed';
-                ta.style.opacity = '0';
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-                return true;
+                loading.style.display = 'none';
+                document.getElementById(`profile-${profileId}`).classList.remove('parsing');
+                setTimeout(loadProfiles, 1000);
             }
         }
 
         async function loadProfileFiles(profileId) {
             const container = document.getElementById(`fileLinks-${profileId}`);
             if (!container) return;
-
             try {
-                const response = await fetch(`${API_BASE}/profiles/${profileId}/files`, {
-                    headers: { 'Authorization': `Bearer ${token}` },
+                const resp = await fetch(`${API_BASE}/profiles/${profileId}/files`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (response.status === 401) {
-                    localStorage.removeItem('access_token');
-                    window.location.href = '/login';
-                    return;
-                }
-                const data = await response.json();
+                if (resp.status === 401) { logout(); return; }
+                const data = await resp.json();
                 const files = data.files || {};
-
                 let html = '';
-
-                // YML ссылка
                 if (files.yml && files.yml.exists) {
-                    const ymlUrl = `${window.location.origin}${files.yml.url}`;
-                    html += `
-                        <div class="file-link-item" style="display:flex; align-items:center; gap:4px; font-size:12px;">
-                            <a href="${ymlUrl}" target="_blank" rel="noopener" style="color:#38a169; text-decoration:none; white-space:nowrap;">YML</a>
-                            <button class="btn-copy" onclick="copyToClipboard('${ymlUrl}')" title="Копировать ссылку">📋</button>
-                        </div>
-                    `;
+                    const url = `${window.location.origin}${files.yml.url}`;
+                    html += `<div class="file-link"><a href="${url}" target="_blank" rel="noopener">YML</a><button class="btn-copy" onclick="copyToClipboard('${url}')" title="Копировать">📋</button></div>`;
                 }
-
-                // XLSX ссылка
                 if (files.xlsx && files.xlsx.exists) {
-                    const xlsxUrl = `${window.location.origin}${files.xlsx.url}`;
-                    html += `
-                        <div class="file-link-item" style="display:flex; align-items:center; gap:4px; font-size:12px;">
-                            <a href="${xlsxUrl}" target="_blank" rel="noopener" style="color:#2b6cb0; text-decoration:none; white-space:nowrap;">Excel</a>
-                            <button class="btn-copy" onclick="copyToClipboard('${xlsxUrl}')" title="Копировать ссылку">📋</button>
-                        </div>
-                    `;
+                    const url = `${window.location.origin}${files.xlsx.url}`;
+                    html += `<div class="file-link"><a href="${url}" target="_blank" rel="noopener">Excel</a><button class="btn-copy" onclick="copyToClipboard('${url}')" title="Копировать">📋</button></div>`;
                 }
-
-                if (!html) {
-                    html = '<span style="font-size:12px; color:#a0aec0;">Файлов ещё нет — спарсьте профиль</span>';
-                }
-
-                container.innerHTML = html;
-            } catch (err) {
-                container.innerHTML = '<span style="font-size:12px; color:#e53e3e;">Ошибка загрузки ссылок на файлы</span>';
+                container.innerHTML = html || '<span style="font-size:0.75rem; color:var(--color-text-muted);">Нет файлов</span>';
+            } catch (e) {
+                container.innerHTML = '<span style="font-size:0.75rem; color:var(--color-error);">Ошибка загрузки ссылок</span>';
             }
         }
 
+        async function deleteProfile(profileId) {
+            if (!confirm('Удалить профиль? Это действие необратимо.')) return;
+            try {
+                const resp = await fetch(`${API_BASE}/profiles/${profileId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (resp.status === 401) { logout(); return; }
+                if (resp.ok) {
+                    showToast('Профиль удалён.', 'success');
+                    loadProfiles();
+                } else {
+                    showToast('Не удалось удалить профиль.', 'error');
+                }
+            } catch (e) {
+                showToast('Ошибка соединения.', 'error');
+            }
+        }
+
+        async function previewServices(profileId) {
+            const modal = document.getElementById('modalOverlay');
+            const body = document.getElementById('modalBody');
+            const title = document.getElementById('modalTitle');
+            modal.classList.add('open');
+            body.innerHTML = '<div style="text-align:center; padding:var(--space-6); color:var(--color-text-secondary);">Загрузка…</div>';
+            title.textContent = 'Услуги';
+
+            try {
+                const resp = await fetch(`${API_BASE}/profiles/${profileId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (resp.status === 401) { logout(); return; }
+                const profile = await resp.json();
+                title.textContent = `Услуги — ${escapeHtml(profile.company_name || 'Профиль')}`;
+                const services = profile.services || [];
+                if (services.length === 0) {
+                    body.innerHTML = '<p style="color:var(--color-text-secondary);">Услуг не найдено. Сначала спарсьте профиль.</p>';
+                } else {
+                    body.innerHTML = `<div class="service-list">${services.map(s => `
+                        <div class="service-item">
+                            ${s.image_url ? `<img src="${escapeHtml(s.image_url)}" alt="">` : '<div style="width:48px;height:48px;background:var(--color-border);border-radius:6px;"></div>'}
+                            <div class="service-info">
+                                <span class="service-name">${s.service_url ? `<a href="${escapeHtml(s.service_url)}" target="_blank" rel="noopener">${escapeHtml(s.name || 'Без названия')}</a>` : escapeHtml(s.name || 'Без названия')}</span>
+                                <div class="service-meta">
+                                    ${s.price ? `<span>${s.price} ₽</span>` : ''}
+                                    ${s.duration_minutes ? `<span>· ${s.duration_minutes} мин</span>` : ''}
+                                </div>
+                                ${s.description ? `<div class="service-desc">${escapeHtml(s.description)}</div>` : ''}
+                            </div>
+                        </div>
+                    `).join('')}</div>`;
+                }
+            } catch (e) {
+                body.innerHTML = '<p style="color:var(--color-error);">Ошибка загрузки услуг.</p>';
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').classList.remove('open');
+        }
+
+        async function copyToClipboard(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast('Ссылка скопирована.', 'success');
+            } catch (e) {
+                const ta = document.createElement('textarea');
+                ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta); ta.select();
+                document.execCommand('copy'); document.body.removeChild(ta);
+                showToast('Ссылка скопирована.', 'success');
+            }
+        }
+
+        // --- Add profile ---
         document.getElementById('addProfileForm').addEventListener('submit', async (e) => {
             e.preventDefault();
+            hideAlert(document.getElementById('errorMsg'));
+            hideAlert(document.getElementById('successMsg'));
 
-            const error = document.getElementById('errorMsg');
-            const success = document.getElementById('successMsg');
             const addBtn = document.getElementById('addBtn');
-
-            error.style.display = 'none';
-            success.style.display = 'none';
             addBtn.disabled = true;
-            addBtn.textContent = 'Добавление...';
+            addBtn.textContent = 'Добавление…';
 
             const dikidiId = document.getElementById('dikidiId').value;
             const dikidiUrl = document.getElementById('dikidiUrl').value.trim();
 
-            const urlParams = new URLSearchParams();
-            urlParams.append('dikidi_id', dikidiId);
-            if (dikidiUrl) {
-                urlParams.append('dikidi_url', dikidiUrl);
-            }
+            const params = new URLSearchParams({ dikidi_id: dikidiId });
+            if (dikidiUrl) params.append('dikidi_url', dikidiUrl);
 
             try {
-                const response = await fetch(`${API_BASE}/profiles?${urlParams.toString()}`, {
+                const resp = await fetch(`${API_BASE}/profiles?${params}`, {
                     method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                    },
+                    headers: { 'Authorization': `Bearer ${token}` }
                 });
-
-                if (response.status === 401) {
-                    localStorage.removeItem('access_token');
-                    window.location.href = '/login';
-                    return;
-                }
-
-                if (response.ok) {
-                    const data = await response.json();
-                    success.textContent = `Профиль "${data.company_name}" добавлен успешно!`;
-                    success.style.display = 'block';
+                if (resp.status === 401) { logout(); return; }
+                if (resp.ok) {
+                    const data = await resp.json();
+                    document.getElementById('successMsg').textContent = `Профиль "${escapeHtml(data.company_name)}" добавлен.`;
+                    document.getElementById('successMsg').style.display = 'block';
                     document.getElementById('addProfileForm').reset();
                     setTimeout(() => loadProfiles(), 800);
                 } else {
-                    const data = await response.json();
-                    error.textContent = data.detail || 'Ошибка добавления профиля';
-                    error.style.display = 'block';
+                    const err = await resp.json();
+                    showAlert(document.getElementById('errorMsg'), err.detail || 'Ошибка добавления.');
+                    document.getElementById('errorMsg').style.display = 'block';
                 }
             } catch (err) {
-                error.textContent = 'Ошибка соединения с сервером';
-                error.style.display = 'block';
+                showAlert(document.getElementById('errorMsg'), 'Ошибка соединения.');
+                document.getElementById('errorMsg').style.display = 'block';
             } finally {
                 addBtn.disabled = false;
                 addBtn.textContent = 'Добавить профиль';
             }
         });
 
-        function logout() {
-            localStorage.removeItem('access_token');
-            window.location.href = '/login';
+        function openAddForm() {
+            document.getElementById('addProfileForm').scrollIntoView({ behavior: 'smooth' });
         }
 
         function escapeHtml(text) {
             if (!text) return '';
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
+            const d = document.createElement('div'); d.textContent = text; return d.innerHTML;
         }
 
         function formatDate(iso) {
             if (!iso) return '—';
-            try {
-                return new Date(iso).toLocaleString('ru-RU');
-            } catch (e) {
-                return iso;
-            }
+            try { return new Date(iso).toLocaleString('ru-RU'); } catch (e) { return iso; }
         }
 
         loadUserInfo();
