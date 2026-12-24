@@ -1,18 +1,54 @@
 from fastapi import APIRouter, HTTPException, Depends, Response, status
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 from database import Profile, Service
 from models import ProfileSchema, ProfileCreate, ServiceSchema
-from parsers.dikidi import DikidiParser
+from parsers.dikidi import DikidiParser, ParsedProfile, ParsedService
 from exporters.yml import generate_yml
+from exporters.xlsx import generate_xlsx, generate_xlsx_filename
 from security import get_session, get_current_user
 from datetime import datetime
 import logging
+import os
 from typing import Annotated
 
 logger = logging.getLogger("dikidi.api")
 
 router = APIRouter()
+
+# Корневая папка для хранения выгруженных файлов (Вариант А: файлы на профиль)
+FILES_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "files")
+os.makedirs(FILES_ROOT, exist_ok=True)
+
+
+def profile_files_dir(user_id: int, profile_id: int) -> str:
+    """Возвращает путь к папке с файлами профиля: files/{user_id}/{profile_id}/"""
+    d = os.path.join(FILES_ROOT, str(user_id), str(profile_id))
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def save_profile_files(
+    user_id: int,
+    profile_id: int,
+    yml_content: str,
+    xlsx_content: bytes,
+) -> dict[str, str]:
+    """Сохраняет YML и XLSX файлы на диск в папку профиля.
+
+    Возвращает словарь с абсолютными путями к файлам.
+    """
+    d = profile_files_dir(user_id, profile_id)
+    yml_path = os.path.join(d, "price.yml")
+    xlsx_path = os.path.join(d, "price.xlsx")
+
+    with open(yml_path, "w", encoding="utf-8") as f:
+        f.write(yml_content)
+    with open(xlsx_path, "wb") as f:
+        f.write(xlsx_content)
+
+    return {"yml": yml_path, "xlsx": xlsx_path}
 
 
 @router.post(
@@ -208,12 +244,21 @@ async def parse_profile(
     await db.commit()
     await db.refresh(profile)
 
+    # Сохраняем YML и XLSX файлы на диск (Вариант А)
+    yml_content = generate_yml(parsed)
+    xlsx_content = generate_xlsx(parsed)
+    saved = save_profile_files(profile.user_id, profile.id, yml_content, xlsx_content)
+
     return {
         "message": "Parsing completed",
         "profile_id": profile.id,
         "total_services": parsed.total_services,
         "services_with_price": parsed.services_with_price,
         "categories": len(parsed.categories),
+        "files": {
+            "yml_url": f"/api/v1/profiles/{profile.id}/download/yml",
+            "xlsx_url": f"/api/v1/profiles/{profile.id}/download/xlsx",
+        },
     }
 
 
@@ -223,7 +268,7 @@ async def get_yml(
     db: Annotated[AsyncSession, Depends(get_session)] = None,
     current_user: Annotated[object, Depends(get_current_user)] = None,
 ):
-    """Скачать YML-файл для Яндекс Карт (только свои профили)."""
+    """Отдать сохранённый YML-файл для Яндекс Карт (только свои профили)."""
     result = await db.execute(
         select(Profile).where(Profile.id == profile_id, Profile.user_id == current_user.id)
     )
@@ -231,83 +276,74 @@ async def get_yml(
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
 
-    result_services = await db.execute(
-        select(Service).where(Service.profile_id == profile_id)
-    )
-    services = result_services.scalars().all()
+    yml_path = os.path.join(profile_files_dir(profile.user_id, profile_id), "price.yml")
+    if not os.path.exists(yml_path):
+        raise HTTPException(status_code=404, detail="YML file not found. Run parsing first.")
 
-    if not services:
-        raise HTTPException(status_code=400, detail="No services found. Run parsing first.")
-
-    # Build categories from services
-    seen_cats = set()
-    categories = []
-    category_to_id = {}
-    for s in services:
-        cat = (s.categories[0] if s.categories else "")
-        if cat and cat not in seen_cats:
-            seen_cats.add(cat)
-            cat_id = str(len(categories) + 1)
-            categories.append({"category": cat, "category_id": cat_id})
-            category_to_id[cat] = cat_id
-
-    # Build ParsedProfile-like object for YML generator
-    from parsers.dikidi import ParsedProfile, ParsedService
-
-    parsed_services = []
-    for s in services:
-        cat_name = (s.categories[0] if s.categories else "")
-        parsed_services.append(
-            ParsedService(
-                service_id=str(s.id),
-                service_name=s.name,
-                category=cat_name,
-                category_id=category_to_id.get(cat_name, ""),
-                subcategory="",
-                category_path=cat_name,
-                price=s.price,
-                price_min="",
-                price_max="",
-                price_text=f"{s.price} RUB" if s.price else "",
-                currency="RUB",
-                duration_minutes=s.duration_minutes or "",
-                duration_text=f"{s.duration_minutes} мин" if s.duration_minutes else "",
-                description=s.description or "",
-                service_url="",
-                image_url=s.image_url or "",
-                staff_or_specialist="",
-                variants="",
-                booking_available="yes",
-                source_url=profile.dikidi_url,
-                scraped_at=profile.last_parsed_at.isoformat() if profile.last_parsed_at else "",
-                extraction_status="ok",
-                extraction_notes="",
-            )
-        )
-
-    yml_profile = ParsedProfile(
-        dikidi_id=str(profile.dikidi_id),
-        dikidi_url=profile.dikidi_url,
-        company_name=profile.company_name,
-        address=profile.address,
-        phone=profile.phone,
-        description=profile.description,
-        categories=categories,
-        services=parsed_services,
-        scraped_at=profile.last_parsed_at or "",
-        total_services=len(parsed_services),
-        services_with_price=sum(1 for s in services if s.price > 0),
-    )
-
-    yml_content = generate_yml(yml_profile)
-
-    return Response(
-        content=yml_content,
+    return FileResponse(
+        path=yml_path,
         media_type="application/xml",
-        headers={
-            "Content-Disposition": f'attachment; filename="dikidi_{profile.dikidi_id}.yml"'
-        },
+        filename=f"dikidi_{profile.dikidi_id}.yml",
     )
+
+
+@router.get("/profiles/{profile_id}/download/xlsx")
+async def get_xlsx(
+    profile_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
+):
+    """Отдать сохранённый XLSX-файл прайса (только свои профили)."""
+    result = await db.execute(
+        select(Profile).where(Profile.id == profile_id, Profile.user_id == current_user.id)
+    )
+    profile = result.scalar_one_or_none()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    xlsx_path = os.path.join(profile_files_dir(profile.user_id, profile_id), "price.xlsx")
+    if not os.path.exists(xlsx_path):
+        raise HTTPException(status_code=404, detail="XLSX file not found. Run parsing first.")
+
+    return FileResponse(
+        path=xlsx_path,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        filename=f"dikidi_{profile.dikidi_id}.xlsx",
+    )
+
+
+@router.get("/profiles/{profile_id}/files")
+async def get_profile_files(
+    profile_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[object, Depends(get_current_user)] = None,
+):
+    """Вернуть информацию о доступных файлах профиля (YML, XLSX) и ссылки на них."""
+    result = await db.execute(
+        select(Profile).where(Profile.id == profile_id, Profile.user_id == current_user.id)
+    )
+    profile = result.scalar_one_or_none()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    d = profile_files_dir(profile.user_id, profile_id)
+    yml_path = os.path.join(d, "price.yml")
+    xlsx_path = os.path.join(d, "price.xlsx")
+
+    return {
+        "profile_id": profile.id,
+        "dikidi_id": profile.dikidi_id,
+        "files": {
+            "yml": {
+                "exists": os.path.exists(yml_path),
+                "url": f"/api/v1/profiles/{profile.id}/download/yml",
+            },
+            "xlsx": {
+                "exists": os.path.exists(xlsx_path),
+                "url": f"/api/v1/profiles/{profile.id}/download/xlsx",
+            },
+        },
+    }
 
 
 @router.post("/profiles/parse-all")
@@ -379,6 +415,11 @@ async def parse_all_profiles(
             db.add(new_service)
 
         await db.commit()
+
+        # Сохраняем YML и XLSX файлы на диск (Вариант А)
+        yml_content = generate_yml(parsed)
+        xlsx_content = generate_xlsx(parsed)
+        save_profile_files(profile.user_id, profile.id, yml_content, xlsx_content)
 
         results.append({
             "profile_id": profile.id,
