@@ -38,6 +38,12 @@ async def login_page():
     return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
 
+@app.get("/profiles", include_in_schema=False)
+async def profiles_page():
+    html_path = Path(__file__).parent / "static_profiles.html"
+    return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

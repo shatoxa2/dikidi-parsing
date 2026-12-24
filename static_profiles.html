@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мои профили — Dikidi Parser</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 800px;
+            width: 92%;
+            margin: 0 auto;
+            padding: 20px 0;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding: 0 20px;
+        }
+        .header h1 {
+            color: #fff;
+            font-size: 24px;
+        }
+        .user-info {
+            color: #e2e8f0;
+            font-size: 14px;
+            background: rgba(255,255,255,0.15);
+            padding: 8px 16px;
+            border-radius: 20px;
+        }
+        .logout-btn {
+            background: rgba(255,255,255,0.2);
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .logout-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            margin-bottom: 24px;
+        }
+        .card-title {
+            font-size: 18px;
+            color: #2d3748;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            color: #4a5568;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 15px;
+            font-family: inherit;
+            outline: none;
+        }
+        .form-group input:focus {
+            border-color: #667eea;
+        }
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+            transition: transform 0.1s, opacity 0.1s;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn-primary {
+            background: #4a5568;
+            color: #fff;
+        }
+        .btn-primary:hover { background: #2d3748; }
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+        .btn-secondary:hover { background: #cbd5e0; }
+        .btn-success {
+            background: #38a169;
+            color: #fff;
+        }
+        .btn-success:hover { background: #2f855a; }
+        .btn-warning {
+            background: #d69e2e;
+            color: #fff;
+        }
+        .btn-warning:hover { background: #b7791f; }
+        .btn-danger {
+            background: #e53e3e;
+            color: #fff;
+        }
+        .btn-danger:hover { background: #c53030; }
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .profile-list {
+            margin-top: 20px;
+        }
+        .profile-item {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+            background: #fff;
+        }
+        .profile-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .profile-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #2d3748;
+        }
+        .profile-id {
+            font-size: 13px;
+            color: #718096;
+            background: #f7fafc;
+            padding: 4px 10px;
+            border-radius: 6px;
+        }
+        .profile-url {
+            font-size: 13px;
+            color: #4a5568;
+            word-break: break-all;
+            margin-bottom: 12px;
+        }
+        .profile-meta {
+            display: flex;
+            gap: 16px;
+            font-size: 13px;
+            color: #718096;
+            margin-bottom: 12px;
+        }
+        .actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 48px 24px;
+            color: #718096;
+        }
+        .empty-state h3 {
+            color: #4a5568;
+            margin-bottom: 12px;
+        }
+        .error-msg {
+            color: #e53e3e;
+            font-size: 14px;
+            padding: 12px;
+            background: #fff5f5;
+            border-radius: 8px;
+            border: 1px solid #fc8181;
+            margin-bottom: 16px;
+            display: none;
+        }
+        .success-msg {
+            color: #38a169;
+            font-size: 14px;
+            padding: 12px;
+            background: #f0fff4;
+            border-radius: 8px;
+            border: 1px solid #68d391;
+            margin-bottom: 16px;
+            display: none;
+        }
+        .loading {
+            text-align: center;
+            padding: 24px;
+            color: #718096;
+            display: none;
+        }
+        .services-count {
+            font-size: 13px;
+            color: #38a169;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📋 Мои профили</h1>
+            <div>
+                <span class="user-info" id="userInfo">Загрузка...</span>
+                <button class="logout-btn" onclick="logout()">Выйти</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Добавить профиль Dikidi</div>
+            <div class="error-msg" id="errorMsg"></div>
+            <div class="success-msg" id="successMsg"></div>
+            <form id="addProfileForm">
+                <div class="form-group">
+                    <label for="dikidiId">ID профиля на Dikidi (число)</label>
+                    <input type="number" id="dikidiId" name="dikidiId" placeholder="например, 2194094" required>
+                </div>
+                <div class="form-group">
+                    <label for="dikidiUrl">Ссылка на профиль (опционально)</label>
+                    <input type="url" id="dikidiUrl" name="dikidiUrl" placeholder="https://dikidi.ru/2194094">
+                </div>
+                <button type="submit" class="btn btn-primary" id="addBtn">Добавить профиль</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Ваши профили</div>
+            <div class="loading" id="loading">Загрузка профилей...</div>
+            <div class="error-msg" id="listError"></div>
+            <div class="profile-list" id="profileList">
+                <!-- Профили будут вставлены здесь через JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api/v1';
+        const token = localStorage.getItem('access_token');
+
+        if (!token) {
+            window.location.href = '/login';
+        }
+
+        async function loadUserInfo() {
+            // Просто показываем email из токена (декодируем payload без проверки подписи)
+            try {
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                document.getElementById('userInfo').textContent = payload.sub || 'Пользователь';
+            } catch (e) {
+                document.getElementById('userInfo').textContent = 'Пользователь';
+            }
+        }
+
+        async function loadProfiles() {
+            const loading = document.getElementById('loading');
+            const list = document.getElementById('profileList');
+            const error = document.getElementById('listError');
+
+            loading.style.display = 'block';
+            list.innerHTML = '';
+            error.style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_BASE}/profiles`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+
+                if (response.status === 401) {
+                    localStorage.removeItem('access_token');
+                    window.location.href = '/login';
+                    return;
+                }
+
+                const profiles = await response.json();
+                loading.style.display = 'none';
+
+                if (profiles.length === 0) {
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <h3>У вас пока нет профилей</h3>
+                            <p>Добавьте первый профиль Dikidi выше</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                profiles.forEach(p => {
+                    const servicesCount = p.services ? p.services.length : 0;
+                    const item = document.createElement('div');
+                    item.className = 'profile-item';
+                    item.innerHTML = `
+                        <div class="profile-header">
+                            <div class="profile-name">${escapeHtml(p.company_name || 'Неизвестно')}</div>
+                            <div class="profile-id">ID: ${p.dikidi_id}</div>
+                        </div>
+                        <div class="profile-url">${escapeHtml(p.dikidi_url)}</div>
+                        <div class="profile-meta">
+                            <span>📅 Создан: ${formatDate(p.created_at)}</span>
+                            <span>📊 Услуг: <span class="services-count">${servicesCount}</span></span>
+                            ${p.last_parsed_at ? `<span>🔄 Обновлён: ${formatDate(p.last_parsed_at)}</span>` : ''}
+                        </div>
+                        <div class="actions">
+                            <button class="btn btn-warning" onclick="parseProfile(${p.id})" id="parseBtn-${p.id}">
+                                ${p.last_parsed_at ? 'Перепарсить' : 'Спарсить'}
+                            </button>
+                            <a href="${API_BASE}/profiles/${p.id}/yml" class="btn btn-success" download>
+                                Скачать YML
+                            </a>
+                        </div>
+                    `;
+                    list.appendChild(item);
+                });
+            } catch (err) {
+                loading.style.display = 'none';
+                error.textContent = 'Ошибка загрузки профилей. Попробуйте ещё раз.';
+                error.style.display = 'block';
+            }
+        }
+
+        async function parseProfile(profileId) {
+            const btn = document.getElementById(`parseBtn-${profileId}`);
+            btn.disabled = true;
+            btn.textContent = 'Парсинг...';
+
+            try {
+                const response = await fetch(`${API_BASE}/profiles/parse-all`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+
+                if (response.status === 401) {
+                    localStorage.removeItem('access_token');
+                    window.location.href = '/login';
+                    return;
+                }
+
+                const result = await response.json();
+                if (result.results) {
+                    const profileResult = result.results.find(r => r.profile_id === profileId);
+                    if (profileResult && profileResult.status === 'ok') {
+                        alert(`Готово! Найдено ${profileResult.total_services} услуг (${profileResult.services_with_price} с ценами).`);
+                        loadProfiles();
+                    } else {
+                        alert('Ошибка парсинга: ' + (profileResult ? profileResult.error : 'неизвестная ошибка'));
+                    }
+                } else {
+                    alert('Профили не найдены');
+                }
+            } catch (err) {
+                alert('Ошибка соединения с сервером');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Перепарсить';
+            }
+        }
+
+        document.getElementById('addProfileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const error = document.getElementById('errorMsg');
+            const success = document.getElementById('successMsg');
+            const addBtn = document.getElementById('addBtn');
+
+            error.style.display = 'none';
+            success.style.display = 'none';
+            addBtn.disabled = true;
+            addBtn.textContent = 'Добавление...';
+
+            const dikidiId = document.getElementById('dikidiId').value;
+            const dikidiUrl = document.getElementById('dikidiUrl').value.trim();
+
+            const urlParams = new URLSearchParams();
+            urlParams.append('dikidi_id', dikidiId);
+            if (dikidiUrl) {
+                urlParams.append('dikidi_url', dikidiUrl);
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/profiles?${urlParams.toString()}`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+
+                if (response.status === 401) {
+                    localStorage.removeItem('access_token');
+                    window.location.href = '/login';
+                    return;
+                }
+
+                if (response.ok) {
+                    const data = await response.json();
+                    success.textContent = `Профиль "${data.company_name}" добавлен успешно!`;
+                    success.style.display = 'block';
+                    document.getElementById('addProfileForm').reset();
+                    setTimeout(() => loadProfiles(), 800);
+                } else {
+                    const data = await response.json();
+                    error.textContent = data.detail || 'Ошибка добавления профиля';
+                    error.style.display = 'block';
+                }
+            } catch (err) {
+                error.textContent = 'Ошибка соединения с сервером';
+                error.style.display = 'block';
+            } finally {
+                addBtn.disabled = false;
+                addBtn.textContent = 'Добавить профиль';
+            }
+        });
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatDate(iso) {
+            if (!iso) return '—';
+            try {
+                return new Date(iso).toLocaleString('ru-RU');
+            } catch (e) {
+                return iso;
+            }
+        }
+
+        loadUserInfo();
+        loadProfiles();
+    </script>
+</body>
+</html>
