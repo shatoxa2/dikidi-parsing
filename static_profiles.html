@@ -156,6 +156,8 @@
 
         .btn-primary { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
         .btn-primary:hover { background: var(--color-primary-hover); }
+        .btn-secondary { background: var(--color-surface-secondary); color: var(--color-text-primary); border-color: var(--color-border); }
+        .btn-secondary:hover { background: var(--color-border); }
         .btn-outline { background: transparent; color: var(--color-text-primary); border-color: var(--color-border); }
         .btn-outline:hover { background: var(--color-surface-secondary); }
         .btn-sm { padding: var(--space-2) var(--space-4); font-size: 0.8125rem; }
@@ -183,6 +185,11 @@
             border-radius: 50%;
             background: var(--color-warning);
             animation: pulse 2s infinite;
+        }
+
+        .queue-position {
+            font-weight: 600;
+            color: #b45309;
         }
 
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
@@ -634,6 +641,7 @@
         <div class="queue-banner hidden" id="queueBanner">
             <div class="queue-dot"></div>
             <span id="queueText">Парсинг выполняется в очереди…</span>
+            <span class="queue-position" id="queuePosition"></span>
         </div>
 
         <div class="alert alert-error" id="errorMsg"></div>
@@ -843,9 +851,13 @@
                     const banner = document.getElementById('queueBanner');
                     banner.classList.remove('hidden');
                     document.getElementById('queueText').textContent = data.detail || 'Ваш запрос в очереди на парсинг.';
+                    document.getElementById('queuePosition').textContent = data.position
+                        ? `Позиция в очереди: ${data.position}`
+                        : '';
                     showToast(data.detail || 'Парсинг поставлен в очередь. Запустится автоматически.', 'info');
                 } else if (resp.ok) {
                     const data = await resp.json();
+                    document.getElementById('queueBanner').classList.add('hidden');
                     showToast(data.message || 'Парсинг запущен.', 'success');
                     setTimeout(loadProfiles, 2000);
                 }
@@ -872,18 +884,25 @@
 
                 if (resp.status === 202) {
                     const data = await resp.json();
+                    const banner = document.getElementById('queueBanner');
+                    banner.classList.remove('hidden');
+                    document.getElementById('queueText').textContent = data.detail || 'Запрос поставлен в очередь.';
+                    document.getElementById('queuePosition').textContent = data.position
+                        ? `Позиция в очереди: ${data.position}`
+                        : '';
                     showToast(data.detail || 'Запрос поставлен в очередь.', 'info');
-                    document.getElementById('queueBanner').classList.remove('hidden');
-                    document.getElementById('queueText').textContent = data.detail;
                 } else if (resp.ok) {
                     const data = await resp.json();
+                    document.getElementById('queueBanner').classList.add('hidden');
                     showToast('Парсинг завершён.', 'success');
                     setTimeout(loadProfiles, 1500);
                 } else {
                     const err = await resp.json();
+                    document.getElementById('queueBanner').classList.add('hidden');
                     showToast(err.detail || 'Ошибка парсинга.', 'error');
                 }
             } catch (e) {
+                document.getElementById('queueBanner').classList.add('hidden');
                 showToast('Ошибка соединения.', 'error');
             } finally {
                 btn.disabled = false;
