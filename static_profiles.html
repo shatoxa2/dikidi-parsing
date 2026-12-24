@@ -842,7 +842,7 @@
 
         async function checkQueueStatus() {
             try {
-                const resp = await fetch(`${API_BASE}/profiles/queue-status`, {
+                const resp = await fetch(`${API_BASE}/queue-status`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (resp.status === 401) { logout(); return; }

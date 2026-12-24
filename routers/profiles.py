@@ -504,7 +504,7 @@ async def _parse_user_profiles(
     }
 
 
-@router.get("/profiles/queue-status")
+@router.get("/queue-status")
 async def get_queue_status(
     db: Annotated[AsyncSession, Depends(get_session)] = None,
     current_user: Annotated[object, Depends(get_current_user)] = None,
