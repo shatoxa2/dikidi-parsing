@@ -262,6 +262,7 @@ async def parse_profile(
     }
 
 
+@router.get("/profiles/{profile_id}/download/yml")
 @router.get("/profiles/{profile_id}/yml")
 async def get_yml(
     profile_id: int,
