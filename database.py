@@ -69,9 +69,29 @@ class Service(Base):
     profile = relationship("Profile", back_populates="services")
 
 
+class ParseQueue(Base):
+    """Очередь парсинга на пользователя — хранится в БД для выживаемости после перезапуска."""
+    __tablename__ = "parse_queue"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    status = Column(String, nullable=False, default="queued")  # queued, active, completed, failed
+    created_at = Column(DateTime, default=datetime.utcnow)
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+
+
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+    # При запуске сбрасываем активные парсинги (сервер перезапустился — они прерваны)
+    async with async_session_maker() as session:
+        from sqlalchemy import update
+        await session.execute(
+            update(ParseQueue).where(ParseQueue.status == "active").values(status="failed")
+        )
+        await session.commit()
 
 
 async def get_session() -> AsyncSession:
