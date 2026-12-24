@@ -228,6 +228,7 @@ async def get_profile(
                 "duration_minutes": s.duration_minutes,
                 "categories": s.categories or [],
                 "image_url": s.image_url,
+                "service_url": s.service_url,
                 "created_at": s.created_at,
             }
             for s in services
@@ -284,6 +285,7 @@ async def parse_profile(
             duration_minutes=duration_val,
             categories=[svc.category] if svc.category else [],
             image_url=svc.image_url,
+            service_url=svc.service_url,
         )
         db.add(new_service)
 
@@ -460,6 +462,7 @@ async def parse_all_profiles(
                 duration_minutes=duration_val,
                 categories=[svc.category] if svc.category else [],
                 image_url=svc.image_url,
+                service_url=svc.service_url,
             )
             db.add(new_service)
 

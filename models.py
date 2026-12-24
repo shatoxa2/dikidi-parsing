@@ -11,6 +11,7 @@ class ServiceSchema(BaseModel):
     duration_minutes: Optional[int] = None
     categories: Optional[List[str]] = []
     image_url: Optional[str] = None
+    service_url: Optional[str] = None  # прямая ссылка на услугу на Dikidi
 
     class Config:
         from_attributes = True

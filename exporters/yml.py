@@ -88,6 +88,11 @@ def generate_yml(profile: ParsedProfile, currency: str = "RUR") -> str:
             picture = SubElement(offer, "picture")
             picture.text = service.image_url
 
+        # Service URL (прямая ссылка на услугу для Яндекс Карт / 2GIS)
+        if service.service_url:
+            url_el = SubElement(offer, "url")
+            url_el.text = service.service_url
+
     # Convert to pretty-printed XML string
     rough_string = tostring(root, encoding="unicode")
     reparsed = minidom.parseString(rough_string)

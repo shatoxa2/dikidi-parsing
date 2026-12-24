@@ -45,6 +45,7 @@ def generate_xlsx(profile: ParsedProfile) -> bytes:
         "Длительность (мин)",
         "Описание",
         "Картинка",
+        "Ссылка на услугу",
         "В наличии",
     ]
     ws.append(headers)
@@ -65,6 +66,7 @@ def generate_xlsx(profile: ParsedProfile) -> bytes:
             duration,
             service.description or "",
             service.image_url or "",
+            service.service_url or "",
             service.booking_available or "yes",
         ])
 

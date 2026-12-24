@@ -52,7 +52,6 @@ class Profile(Base):
 
 class Service(Base):
     __tablename__ = "services"
-
     id = Column(Integer, primary_key=True, autoincrement=True)
     profile_id = Column(Integer, ForeignKey("profiles.id"), nullable=False)
 
@@ -63,6 +62,7 @@ class Service(Base):
 
     categories = Column(JSON)
     image_url = Column(String)
+    service_url = Column(String)  # прямая ссылка на услугу на Dikidi (для Яндекс/2GIS)
 
     created_at = Column(DateTime, default=datetime.utcnow)
 
