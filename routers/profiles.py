@@ -12,11 +12,16 @@ from datetime import datetime
 import logging
 import os
 import time
+import asyncio
 from typing import Annotated, Dict, List
 
 logger = logging.getLogger("dikidi.api")
 
 router = APIRouter()
+
+# --- Защита от двойного запуска парсинга ---
+_parse_lock = asyncio.Lock()
+_parsing_in_progress = False
 
 # --- Rate limiting для публичных скачиваний (Yandex/2GIS) ---
 RATE_LIMIT_MAX = 20          # запросов
@@ -406,84 +411,95 @@ async def parse_all_profiles(
 
     Возвращает статистику по каждому профилю.
     """
-    from services.scheduler_service import _parse_all_profiles_async
-
-    result = await db.execute(
-        select(Profile).where(Profile.user_id == current_user.id)
-    )
-    profiles = result.scalars().all()
-
-    if not profiles:
-        return {"message": "No profiles found", "results": []}
-
-    parser = DikidiParser(timeout=30, retries=3, delay=1.0)
-    results = []
-
-    for profile in profiles:
-        try:
-            parsed = parser.parse(profile.dikidi_url, fetch_descriptions=True)
-        except Exception as exc:
-            logger.exception("Failed to parse profile %s", profile.dikidi_id)
-            results.append({
-                "profile_id": profile.id,
-                "dikidi_id": profile.dikidi_id,
-                "status": "error",
-                "error": str(exc),
-            })
-            continue
-
-        profile.company_name = parsed.company_name
-        profile.address = parsed.address
-        profile.phone = parsed.phone
-        profile.description = parsed.description
-        profile.last_parsed_at = datetime.fromisoformat(parsed.scraped_at)
-
-        await db.execute(delete(Service).where(Service.profile_id == profile.id))
-
-        for svc in parsed.services:
-            price_val = svc.price if svc.price not in ("", None) else 0.0
-            try:
-                price_val = float(price_val)
-            except (ValueError, TypeError):
-                price_val = 0.0
-
-            duration_val = None
-            if svc.duration_minutes not in ("", None):
-                try:
-                    duration_val = int(svc.duration_minutes)
-                except (ValueError, TypeError):
-                    duration_val = None
-
-            new_service = Service(
-                profile_id=profile.id,
-                name=svc.service_name,
-                description=svc.description,
-                price=price_val,
-                duration_minutes=duration_val,
-                categories=[svc.category] if svc.category else [],
-                image_url=svc.image_url,
-                service_url=svc.service_url,
+    # Защита от двойного запуска парсинга
+    async with _parse_lock:
+        if _parsing_in_progress:
+            raise HTTPException(
+                status_code=409,
+                detail="Парсинг уже выполняется. Подождите завершения и попробуйте снова.",
             )
-            db.add(new_service)
+        _parsing_in_progress = True
+        try:
+            from services.scheduler_service import _parse_all_profiles_async
 
-        await db.commit()
+            result = await db.execute(
+                select(Profile).where(Profile.user_id == current_user.id)
+            )
+            profiles = result.scalars().all()
 
-        # Сохраняем YML и XLSX файлы на диск (Вариант А)
-        yml_content = generate_yml(parsed)
-        xlsx_content = generate_xlsx(parsed)
-        save_profile_files(profile.user_id, profile.id, yml_content, xlsx_content)
+            if not profiles:
+                return {"message": "No profiles found", "results": []}
 
-        results.append({
-            "profile_id": profile.id,
-            "dikidi_id": profile.dikidi_id,
-            "company_name": parsed.company_name,
-            "status": "ok",
-            "total_services": parsed.total_services,
-            "services_with_price": parsed.services_with_price,
-            "categories": len(parsed.categories),
-        })
+            parser = DikidiParser(timeout=30, retries=3, delay=1.0)
+            results = []
 
-    return {
-        "message": f"Parsed {len(results)} profile(s)",
-        "results": results,
-    }
+            for profile in profiles:
+                try:
+                    parsed = parser.parse(profile.dikidi_url, fetch_descriptions=True)
+                except Exception as exc:
+                    logger.exception("Failed to parse profile %s", profile.dikidi_id)
+                    results.append({
+                        "profile_id": profile.id,
+                        "dikidi_id": profile.dikidi_id,
+                        "status": "error",
+                        "error": str(exc),
+                    })
+                    continue
+
+                profile.company_name = parsed.company_name
+                profile.address = parsed.address
+                profile.phone = parsed.phone
+                profile.description = parsed.description
+                profile.last_parsed_at = datetime.fromisoformat(parsed.scraped_at)
+
+                await db.execute(delete(Service).where(Service.profile_id == profile.id))
+
+                for svc in parsed.services:
+                    price_val = svc.price if svc.price not in ("", None) else 0.0
+                    try:
+                        price_val = float(price_val)
+                    except (ValueError, TypeError):
+                        price_val = 0.0
+
+                    duration_val = None
+                    if svc.duration_minutes not in ("", None):
+                        try:
+                            duration_val = int(svc.duration_minutes)
+                        except (ValueError, TypeError):
+                            duration_val = None
+
+                    new_service = Service(
+                        profile_id=profile.id,
+                        name=svc.service_name,
+                        description=svc.description,
+                        price=price_val,
+                        duration_minutes=duration_val,
+                        categories=[svc.category] if svc.category else [],
+                        image_url=svc.image_url,
+                        service_url=svc.service_url,
+                    )
+                    db.add(new_service)
+
+                await db.commit()
+
+                # Сохраняем YML и XLSX файлы на диск (Вариант А)
+                yml_content = generate_yml(parsed)
+                xlsx_content = generate_xlsx(parsed)
+                save_profile_files(profile.user_id, profile.id, yml_content, xlsx_content)
+
+                results.append({
+                    "profile_id": profile.id,
+                    "dikidi_id": profile.dikidi_id,
+                    "company_name": parsed.company_name,
+                    "status": "ok",
+                    "total_services": parsed.total_services,
+                    "services_with_price": parsed.services_with_price,
+                    "categories": len(parsed.categories),
+                })
+
+            return {
+                "message": f"Parsed {len(results)} profile(s)",
+                "results": results,
+            }
+        finally:
+            _parsing_in_progress = False

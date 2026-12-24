@@ -54,7 +54,7 @@ async def _parse_all_profiles_async() -> None:
 
         for profile in profiles:
             try:
-                parsed = parser.parse(profile.dikidi_url, fetch_descriptions=False)
+                parsed = parser.parse(profile.dikidi_url, fetch_descriptions=True)
             except Exception as exc:
                 logger.exception(
                     "Failed to parse profile %s (%s): %s",
@@ -96,6 +96,7 @@ async def _parse_all_profiles_async() -> None:
                     duration_minutes=duration_val,
                     categories=[svc.category] if svc.category else [],
                     image_url=svc.image_url,
+                    service_url=svc.service_url,
                 )
                 db.add(new_service)
 
