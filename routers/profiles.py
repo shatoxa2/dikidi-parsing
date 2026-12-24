@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends, Response, status
+from fastapi import APIRouter, HTTPException, Depends, Response, status, Request
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
@@ -11,11 +11,57 @@ from security import get_session, get_current_user
 from datetime import datetime
 import logging
 import os
-from typing import Annotated
+import time
+from typing import Annotated, Dict, List
 
 logger = logging.getLogger("dikidi.api")
 
 router = APIRouter()
+
+# --- Rate limiting для публичных скачиваний (Yandex/2GIS) ---
+RATE_LIMIT_MAX = 20          # запросов
+RATE_LIMIT_WINDOW = 60       # секунд (1 minuta)
+_rate_store: Dict[str, List[float]] = {}
+
+
+def _client_ip(request: Request) -> str:
+    """Получить реальный IP клиента (учитываем nginx reverse proxy)."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip:
+        return real_ip.strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _check_rate_limit(ip: str) -> bool:
+    """Вернуть True если запрос проходит лимит, False если превышен."""
+    now = time.time()
+    window_start = now - RATE_LIMIT_WINDOW
+
+    # Очищаем старые записи
+    timestamps = _rate_store.get(ip, [])
+    timestamps = [t for t in timestamps if t > window_start]
+
+    if len(timestamps) >= RATE_LIMIT_MAX:
+        _rate_store[ip] = timestamps
+        return False
+
+    timestamps.append(now)
+    _rate_store[ip] = timestamps
+    return True
+
+
+async def rate_limit_dependency(request: Request):
+    """Dependency для ограничения частоты запросов на публичные скачивания."""
+    ip = _client_ip(request)
+    if not _check_rate_limit(ip):
+        raise HTTPException(
+            status_code=429,
+            detail="Слишком много запросов. Попробуйте позже.",
+            headers={"Retry-After": str(RATE_LIMIT_WINDOW)},
+        )
 
 # Корневая папка для хранения выгруженных файлов (Вариант А: файлы на профиль)
 FILES_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "files")
@@ -265,8 +311,10 @@ async def parse_profile(
 @router.get("/profiles/{profile_id}/download/yml")
 @router.get("/profiles/{profile_id}/yml")
 async def get_yml(
+    request: Request,
     profile_id: int,
     db: Annotated[AsyncSession, Depends(get_session)] = None,
+    _: None = Depends(rate_limit_dependency),
 ):
     """Отдать сохранённый YML-файл (публичная ссылка для Яндекс Карт, 2GIS)."""
     result = await db.execute(
@@ -289,8 +337,10 @@ async def get_yml(
 
 @router.get("/profiles/{profile_id}/download/xlsx")
 async def get_xlsx(
+    request: Request,
     profile_id: int,
     db: Annotated[AsyncSession, Depends(get_session)] = None,
+    _: None = Depends(rate_limit_dependency),
 ):
     """Отдать сохранённый XLSX-файл (публичная ссылка)."""
     result = await db.execute(
