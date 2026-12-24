@@ -267,11 +267,10 @@ async def parse_profile(
 async def get_yml(
     profile_id: int,
     db: Annotated[AsyncSession, Depends(get_session)] = None,
-    current_user: Annotated[object, Depends(get_current_user)] = None,
 ):
-    """Отдать сохранённый YML-файл для Яндекс Карт (только свои профили)."""
+    """Отдать сохранённый YML-файл (публичная ссылка для Яндекс Карт, 2GIS)."""
     result = await db.execute(
-        select(Profile).where(Profile.id == profile_id, Profile.user_id == current_user.id)
+        select(Profile).where(Profile.id == profile_id)
     )
     profile = result.scalar_one_or_none()
     if not profile:
@@ -292,11 +291,10 @@ async def get_yml(
 async def get_xlsx(
     profile_id: int,
     db: Annotated[AsyncSession, Depends(get_session)] = None,
-    current_user: Annotated[object, Depends(get_current_user)] = None,
 ):
-    """Отдать сохранённый XLSX-файл прайса (только свои профили)."""
+    """Отдать сохранённый XLSX-файл (публичная ссылка)."""
     result = await db.execute(
-        select(Profile).where(Profile.id == profile_id, Profile.user_id == current_user.id)
+        select(Profile).where(Profile.id == profile_id)
     )
     profile = result.scalar_one_or_none()
     if not profile:
