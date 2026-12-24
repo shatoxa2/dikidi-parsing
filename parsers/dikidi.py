@@ -111,11 +111,12 @@ def extract_company_id(url: str) -> str | None:
 
 
 def normalize_image_url(url: str) -> str:
-    """Normalize a DIKIDI image URL: strip size params, ensure absolute with domain.
+    """Normalize a DIKIDI image URL.
 
     - Removes ?size=s and similar query params so full-size images are used
-    - Prepends https://f2.dikidi.net to protocol-relative (//...) or root-relative (/...) URLs
-    - Returns empty string for invalid/placeholder URLs without a usable domain
+    - For root-relative URLs (placeholders like /assets/...), prepend https://dikidi.net (no subdomain)
+    - For protocol-relative URLs (//...), prepend https:
+    - Absolute URLs are returned as-is (only query stripped)
     """
     if not url:
         return ""
@@ -129,12 +130,11 @@ def normalize_image_url(url: str) -> str:
 
     # Protocol-relative URL //f2.dikidi.net/... -> https://f2.dikidi.net/...
     if url.startswith("//"):
-        url = "https:" + url
-        return url
+        return "https:" + url
 
-    # Root-relative URL /c51/v50456/... -> https://f2.dikidi.net/c51/...
+    # Root-relative URL /c51/... or /assets/... -> https://dikidi.net/...
     if url.startswith("/"):
-        return "https://f2.dikidi.net" + url
+        return "https://dikidi.net" + url
 
     # Already absolute — return as-is
     return url
