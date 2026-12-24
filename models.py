@@ -41,7 +41,7 @@ class ProfileCreate(BaseModel):
 class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=6)
-    personal_data_consent: bool = Field(..., description="Согласие на обработку персональных данных")
+    personal_data_consent: Optional[bool] = Field(None, description="Согласие на обработку персональных данных")
 
 
 class UserSchema(BaseModel):
