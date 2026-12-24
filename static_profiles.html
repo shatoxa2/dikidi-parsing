@@ -329,7 +329,7 @@
                                 Предпросмотр
                             </button>
                             ${servicesCount > 0
-                                ? `<a href="${API_BASE}/profiles/${p.id}/yml" class="btn btn-success" download>Скачать YML</a>`
+                                ? `<button class="btn btn-success" onclick="downloadYml(${p.id})">Скачать YML</button>`
                                 : `<button class="btn btn-success" disabled style="opacity:0.5; cursor:not-allowed;" title="Нет услуг для скачивания. Сначала спарсьте профиль">Скачать YML</button>`
                             }
                         </div>
@@ -430,6 +430,40 @@
                 previewDiv.innerHTML = '<p style="color:#e53e3e;">Ошибка загрузки услуг.</p>';
                 previewDiv.style.display = 'block';
                 btn.textContent = 'Предпросмотр';
+            }
+        }
+
+        async function downloadYml(profileId) {
+            try {
+                const response = await fetch(`${API_BASE}/profiles/${profileId}/yml`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+
+                if (response.status === 401) {
+                    localStorage.removeItem('access_token');
+                    window.location.href = '/login';
+                    return;
+                }
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    alert('Ошибка скачивания YML: ' + (errorData.detail || 'неизвестная ошибка'));
+                    return;
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `dikidi_${profileId}.yml`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            } catch (err) {
+                alert('Ошибка соединения с сервером');
             }
         }
 
