@@ -19,9 +19,14 @@ logger = logging.getLogger("dikidi.api")
 
 router = APIRouter()
 
-# --- Защита от двойного запуска парсинга ---
-_parse_lock = asyncio.Lock()
-_parsing_in_progress = False
+# --- Защита от двойного запуска парсинга (per-user) ---
+_parse_locks: Dict[int, asyncio.Lock] = {}
+_parsing_in_progress: Dict[int, bool] = {}
+
+def _get_user_lock(user_id: int) -> asyncio.Lock:
+    if user_id not in _parse_locks:
+        _parse_locks[user_id] = asyncio.Lock()
+    return _parse_locks[user_id]
 
 # --- Rate limiting для публичных скачиваний (Yandex/2GIS) ---
 RATE_LIMIT_MAX = 20          # запросов
@@ -411,25 +416,24 @@ async def parse_all_profiles(
 
     Возвращает статистику по каждому профилю.
     """
-    global _parsing_in_progress
+    # Защита от двойного запуска парсинга (per-user)
+    user_id = current_user.id
 
-    # Защита от двойного запуска парсинга
-    if _parsing_in_progress:
+    if _parsing_in_progress.get(user_id):
         raise HTTPException(
             status_code=409,
             detail="Парсинг уже выполняется. Подождите завершения и попробуйте снова.",
         )
 
-    async with _parse_lock:
-        if _parsing_in_progress:
+    lock = _get_user_lock(user_id)
+    async with lock:
+        if _parsing_in_progress.get(user_id):
             raise HTTPException(
                 status_code=409,
                 detail="Парсинг уже выполняется. Подождите завершения и попробуйте снова.",
             )
-        _parsing_in_progress = True
+        _parsing_in_progress[user_id] = True
         try:
-            from services.scheduler_service import _parse_all_profiles_async
-
             result = await db.execute(
                 select(Profile).where(Profile.user_id == current_user.id)
             )
@@ -510,4 +514,4 @@ async def parse_all_profiles(
                 "results": results,
             }
         finally:
-            _parsing_in_progress = False
+            _parsing_in_progress[user_id] = False
