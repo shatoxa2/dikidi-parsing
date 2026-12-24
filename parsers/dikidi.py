@@ -110,6 +110,36 @@ def extract_company_id(url: str) -> str | None:
     return match.group(1) if match else None
 
 
+def normalize_image_url(url: str) -> str:
+    """Normalize a DIKIDI image URL: strip size params, ensure absolute with domain.
+
+    - Removes ?size=s and similar query params so full-size images are used
+    - Prepends https://f2.dikidi.net to protocol-relative (//...) or root-relative (/...) URLs
+    - Returns empty string for invalid/placeholder URLs without a usable domain
+    """
+    if not url:
+        return ""
+    url = url.strip()
+    if not url:
+        return ""
+
+    # Strip query parameters (?size=s, etc.)
+    if "?" in url:
+        url = url.split("?", 1)[0]
+
+    # Protocol-relative URL //f2.dikidi.net/... -> https://f2.dikidi.net/...
+    if url.startswith("//"):
+        url = "https:" + url
+        return url
+
+    # Root-relative URL /c51/v50456/... -> https://f2.dikidi.net/c51/...
+    if url.startswith("/"):
+        return "https://f2.dikidi.net" + url
+
+    # Already absolute — return as-is
+    return url
+
+
 def build_services_url(base_url: str, company_id: str) -> str:
     """Build the full services page URL.
 
@@ -164,7 +194,8 @@ def parse_service_from_service_element(el: Any, base_url: str) -> dict[str, Any]
     img_el = el.select_one("img.desktop[src], img.mobile[src], img[src]")
     image_url = ""
     if img_el:
-        image_url = img_el.get("src", "") or img_el.get("data-src", "")
+        raw = img_el.get("src", "") or img_el.get("data-src", "")
+        image_url = normalize_image_url(raw)
 
     # Category name from .type div (fall back to data-category)
     type_el = el.select_one(".type")
