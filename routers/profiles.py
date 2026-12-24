@@ -445,7 +445,9 @@ async def parse_all_profiles(
 
         for profile in profiles:
             try:
-                parsed = parser.parse(profile.dikidi_url, fetch_descriptions=True)
+                parsed = await asyncio.to_thread(
+                    parser.parse, profile.dikidi_url, True
+                )
             except Exception as exc:
                 logger.exception("Failed to parse profile %s", profile.dikidi_id)
                 results.append({
@@ -538,7 +540,9 @@ async def _run_queued_parse(current_user: object):
 
             for profile in profiles:
                 try:
-                    parsed = parser.parse(profile.dikidi_url, fetch_descriptions=True)
+                    parsed = await asyncio.to_thread(
+                        parser.parse, profile.dikidi_url, True
+                    )
                 except Exception as exc:
                     logger.exception("Failed to parse profile %s (queued)", profile.dikidi_id)
                     continue
