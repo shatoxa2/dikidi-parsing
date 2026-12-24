@@ -413,6 +413,7 @@ async def parse_all_profiles(
     """
     # Защита от двойного запуска парсинга
     async with _parse_lock:
+        global _parsing_in_progress
         if _parsing_in_progress:
             raise HTTPException(
                 status_code=409,
