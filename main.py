@@ -57,3 +57,9 @@ from routers import profiles, auth, scheduler  # noqa: E402
 app.include_router(auth.router, prefix="/api/v1", tags=["auth"])
 app.include_router(profiles.router, prefix="/api/v1", tags=["profiles"])
 app.include_router(scheduler.router, prefix="/api/v1", tags=["scheduler"])
+
+
+@app.get("/health", tags=["system"])
+async def health():
+    """Health-check для мониторинга иロード-балансера."""
+    return {"status": "ok"}
