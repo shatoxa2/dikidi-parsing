@@ -383,42 +383,51 @@
             flex-wrap: wrap;
         }
 
-        .file-link {
+        .file-actions {
             display: flex;
-            align-items: center;
             gap: var(--space-2);
-            font-size: 0.8125rem;
-            color: var(--color-text-secondary);
-            border: 1px solid var(--color-border);
-            background: var(--color-surface-secondary);
-            border-radius: var(--radius);
-            padding: var(--space-2) var(--space-3);
+            flex-wrap: wrap;
+            align-items: center;
         }
 
-        .file-link a {
-            color: var(--color-primary);
-            text-decoration: none;
-            font-weight: 600;
+        .file-actions .btn-download {
+            background: var(--color-success);
+            color: #fff;
+            border-color: var(--color-success);
             font-size: 0.75rem;
+            font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.025em;
         }
 
-        .file-link .btn-copy {
-            width: 24px; height: 24px;
-            padding: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #fff;
-            border: 1px solid var(--color-border);
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 0.75rem;
-            line-height: 1;
+        .file-actions .btn-download:hover {
+            background: #047857;
         }
 
-        .file-link .btn-copy:hover { background: var(--color-surface-secondary); }
+        .file-actions .btn-copy-link {
+            background: var(--color-surface-secondary);
+            color: var(--color-text-secondary);
+            border-color: var(--color-border);
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+        }
+
+        .file-actions .btn-copy-link:hover {
+            background: var(--color-border);
+            color: var(--color-text-primary);
+        }
+
+        .file-actions .btn-copy-link.copied {
+            background: var(--color-success);
+            color: #fff;
+            border-color: var(--color-success);
+        }
+
+        .file-actions .btn-copy-link.copied:hover {
+            background: #047857;
+        }
 
         /* Loading overlay per profile */
         .profile-loading {
@@ -938,11 +947,21 @@
                 let html = '';
                 if (files.yml && files.yml.exists) {
                     const url = `${window.location.origin}${files.yml.url}`;
-                    html += `<div class="file-link"><a href="${url}" target="_blank" rel="noopener">YML</a><button class="btn-copy" onclick="copyToClipboard('${url}')" title="Копировать">📋</button></div>`;
+                    html += `
+                        <div class="file-actions">
+                            <a href="${url}" class="btn btn-sm btn-download" download>⬇ Скачать YML</a>
+                            <button class="btn btn-sm btn-copy-link" onclick="copyToClipboard('${url}', this)" title="Копировать ссылку">🔗 Ссылка</button>
+                        </div>
+                    `;
                 }
                 if (files.xlsx && files.xlsx.exists) {
                     const url = `${window.location.origin}${files.xlsx.url}`;
-                    html += `<div class="file-link"><a href="${url}" target="_blank" rel="noopener">Excel</a><button class="btn-copy" onclick="copyToClipboard('${url}')" title="Копировать">📋</button></div>`;
+                    html += `
+                        <div class="file-actions">
+                            <a href="${url}" class="btn btn-sm btn-download" download>⬇ Скачать Excel</a>
+                            <button class="btn btn-sm btn-copy-link" onclick="copyToClipboard('${url}', this)" title="Копировать ссылку">🔗 Ссылка</button>
+                        </div>
+                    `;
                 }
                 container.innerHTML = html || '<span style="font-size:0.75rem; color:var(--color-text-muted);">Нет файлов</span>';
             } catch (e) {
@@ -1011,16 +1030,32 @@
             document.getElementById('modalOverlay').classList.remove('open');
         }
 
-        async function copyToClipboard(text) {
+        async function copyToClipboard(text, btnEl) {
             try {
                 await navigator.clipboard.writeText(text);
-                showToast('Ссылка скопирована.', 'success');
+                if (btnEl) {
+                    btnEl.classList.add('copied');
+                    btnEl.textContent = '✅ Скопировано';
+                    setTimeout(() => {
+                        btnEl.classList.remove('copied');
+                        btnEl.textContent = '🔗 Ссылка';
+                    }, 2000);
+                }
+                showToast('Ссылка скопирована в буфер обмена.', 'success');
             } catch (e) {
                 const ta = document.createElement('textarea');
                 ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
                 document.body.appendChild(ta); ta.select();
                 document.execCommand('copy'); document.body.removeChild(ta);
-                showToast('Ссылка скопирована.', 'success');
+                if (btnEl) {
+                    btnEl.classList.add('copied');
+                    btnEl.textContent = '✅ Скопировано';
+                    setTimeout(() => {
+                        btnEl.classList.remove('copied');
+                        btnEl.textContent = '🔗 Ссылка';
+                    }, 2000);
+                }
+                showToast('Ссылка скопирована в буфер обмена.', 'success');
             }
         }
 
