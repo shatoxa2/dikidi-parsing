@@ -1,4 +1,4 @@
-"""YML (Yandex.Market Language) export for parsed Dikidi profiles.
+"""YML (Yandex Market Language) export for parsed Dikidi profiles.
 
 Generates XML compatible with Yandex Business / Yandex Maps service import.
 """
@@ -12,13 +12,18 @@ from datetime import datetime, timezone
 from parsers.dikidi import ParsedProfile
 
 
+def _yml_date() -> str:
+    """Дата генерации в формате YYYY-MM-DD hh:mm (требование Яндекса)."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
+
+
 def generate_yml(profile: ParsedProfile, currency: str = "RUR") -> str:
     """Generate YML XML string for a parsed profile.
 
     Structure follows Yandex Market Language for services:
     yml_catalog -> shop -> (company, currencies, categories, offers)
     """
-    root = Element("yml_catalog", {"date": datetime.now(timezone.utc).isoformat()})
+    root = Element("yml_catalog", {"date": _yml_date()})
     shop = SubElement(root, "shop")
 
     # Shop basic info
@@ -32,6 +37,10 @@ def generate_yml(profile: ParsedProfile, currency: str = "RUR") -> str:
         phone_el = SubElement(shop, "phone")
         phone_el.text = profile.phone
 
+    # URL магазина (обязательно для Яндекс Маркета/Бизнеса)
+    url_el = SubElement(shop, "url")
+    url_el.text = profile.dikidi_url
+
     # Currencies
     currencies = SubElement(shop, "currencies")
     currency_el = SubElement(currencies, "currency", {"id": currency, "rate": "1"})
@@ -44,22 +53,45 @@ def generate_yml(profile: ParsedProfile, currency: str = "RUR") -> str:
         if cat_id and cat_id not in seen_category_ids:
             seen_category_ids.add(cat_id)
             cat_el = SubElement(shop_categories, "category", {"id": cat_id})
-            cat_el.text = cat.get("category", "")
+            cat_el.text = cat.get("category", "Услуги")
+
+    # Построим карту category_id -> category name для валидации
+    category_id_to_name: dict[str, str] = {}
+    for cat in profile.categories:
+        cid = str(cat.get("category_id", ""))
+        cname = cat.get("category", "")
+        if cid:
+            category_id_to_name[cid] = cname
+
+    # Категория по умолчанию, если у услуги нет категории
+    DEFAULT_CATEGORY_ID = "1"
+    DEFAULT_CATEGORY_NAME = "Услуги"
 
     # Offers (services)
     offers = SubElement(shop, "offers")
 
     for idx, service in enumerate(profile.services):
-        offer = SubElement(offers, "offer", {"id": str(service.service_id or idx), "available": "true"})
+        offer_id = str(service.service_id or idx)
+        offer = SubElement(offers, "offer", {"id": offer_id, "available": "true"})
 
         # Name (required)
         offer_name = SubElement(offer, "name")
         offer_name.text = service.service_name or "Услуга без названия"
 
-        # Category
-        if service.category_id:
-            offer_cat = SubElement(offer, "categoryId")
-            offer_cat.text = str(service.category_id)
+        # CategoryId — обязательное поле для Яндекс
+        cat_id = service.category_id or DEFAULT_CATEGORY_ID
+        offer_cat = SubElement(offer, "categoryId")
+        offer_cat.text = str(cat_id)
+
+        # Если категория не найдена в списке — добавим её автоматически
+        if cat_id not in category_id_to_name:
+            cat_el = SubElement(shop_categories, "category", {"id": cat_id})
+            cat_el.text = service.category or DEFAULT_CATEGORY_NAME
+            category_id_to_name[cat_id] = service.category or DEFAULT_CATEGORY_NAME
+
+        # Vendor (производитель/бренд) — обязателен для Яндекс Бизнес и vendor.model
+        vendor = SubElement(offer, "vendor")
+        vendor.text = profile.company_name or "Dikidi"
 
         # Price
         price_el = SubElement(offer, "price")
@@ -71,7 +103,7 @@ def generate_yml(profile: ParsedProfile, currency: str = "RUR") -> str:
 
         # Description
         description = SubElement(offer, "description")
-        description.text = service.description or ""
+        description.text = service.description or service.service_name or ""
 
         # Duration as param
         if service.duration_minutes and service.duration_minutes != "":

@@ -506,6 +506,7 @@ class DikidiParser:
                     scraped_at=scraped_at,
                     extraction_status="ok",
                     extraction_notes="",
+                    category_id=categories_map[cat_key]["category_id"],
                 )
             )
 
